@@ -348,59 +348,92 @@
       else if (allText.includes('متوسط')) detectedLevel = 'متوسط';
       else if (allText.includes('ثانوي')) detectedLevel = 'ثانوي';
 
-      // أرقام التلاميذ توجد في أقصى يمين الجدول، وأحياناً تكون ملتصقة باللقب.
+      // في كشوف AMATTI قد يلتصق رقم التلميذ ببداية الاسم، أو يظهر منفرداً.
       const anchors = [];
       for (const it of items) {
         if (it.x < pageWidth * 0.85) continue;
-        const m = it.str.match(/^\s*(\d{1,2})\s*/);
+        let m = it.str.match(/^\s*(\d{1,2})(?=\s|[\u0600-\u06FF]|$)/);
+        if (!m) {
+          const tail = it.str.match(/[\u0600-\u06FF]\s*(\d{1,2})\s*$/);
+          if (tail) m = [tail[0], tail[1]];
+        }
         if (!m) continue;
         const n = Number(m[1]);
         if (n < 1 || n > 60) continue;
-        if (!anchors.some(a => a.number === n && Math.abs(a.y - it.y) < 5)) anchors.push({ number: n, y: it.y });
+        if (!anchors.some(a => a.number === n && Math.abs(a.y - it.y) < 5)) {
+          anchors.push({ number: n, y: it.y });
+        }
       }
-      anchors.sort((a,b) => a.y - b.y);
+
+      // PDF.js يستخدم إحداثيات من أسفل الصفحة؛ الأعلى بصرياً له قيمة Y أكبر.
+      anchors.sort((a, b) => b.y - a.y);
       const extracted = [];
 
       for (const anchor of anchors) {
-        // عمود «لقب واسم التلميذ» يقع بين عمود الرقم وأعمدة المعدلات.
-        const nameItems = items.filter(it => it.x >= pageWidth * 0.79 && it.x < pageWidth * 0.93 && Math.abs(it.y - anchor.y) <= 12);
+        // قراءة نطاق الاسم كاملاً لأن الاسم قد يلتصق بالعمر أو المعدل داخل عنصر PDF واحد.
+        const nameItems = items.filter(it =>
+          it.x >= pageWidth * 0.60 &&
+          it.x < pageWidth * 0.95 &&
+          Math.abs(it.y - anchor.y) <= 12
+        );
+
         const byLine = new Map();
         for (const it of nameItems) {
+          let value = it.str;
+          // حذف رقم التلميذ فقط من منطقة الرقم، لا العمر من بقية الأعمدة.
+          if (it.x >= pageWidth * 0.85) {
+            value = value.replace(/^\s*\d{1,2}(?=[\u0600-\u06FF])/, '');
+          }
+          const arabicPrefix = value.match(/^[\s\u0600-\u06FF]+/);
+          if (!arabicPrefix || !/[\u0621-\u064A]/.test(arabicPrefix[0])) continue;
+
           const key = Math.round(it.y / 2) * 2;
           if (!byLine.has(key)) byLine.set(key, []);
-          byLine.get(key).push(it);
+          byLine.get(key).push({ x: it.x, str: arabicPrefix[0].trim() });
         }
-        const nameText = [...byLine.entries()].sort((a,b) => a[0] - b[0]).map(([y,line]) =>
-          line.sort((a,b) => b.x - a.x).map(it => it.str.replace(/^\s*\d{1,2}(?=[\u0600-\u06FF])/,'')).join(' ')
-        ).join(' ');
+
+        const nameText = [...byLine.entries()]
+          .sort((a, b) => b[0] - a[0])
+          .map(([y, line]) => line.sort((a, b) => b.x - a.x).map(it => it.str).join(' '))
+          .join(' ');
+
         const fullName = cleanArabicName(nameText);
         const words = fullName.split(/\s+/).filter(Boolean);
         if (words.length < 2 || fullName.length < 5) continue;
 
-        // المعدل الفصلي هو الخانة الرقمية الواقعة في أقصى يسار الجدول.
-        const avgItems = items.filter(it => it.x < pageWidth * 0.20 && Math.abs(it.y - anchor.y) <= 5);
+        const avgItems = items.filter(it =>
+          it.x < pageWidth * 0.20 && Math.abs(it.y - anchor.y) <= 5
+        );
         const candidates = [];
         for (const it of avgItems) {
           const matches = it.str.match(/[0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2}/g) || [];
           for (const value of matches) {
             const parsed = parseNormalizedNumber(value);
-            if (parsed !== null && parsed >= 0 && parsed <= 20) candidates.push({ x: it.x, value: parsed });
+            if (parsed !== null && parsed >= 0 && parsed <= 20) {
+              candidates.push({ x: it.x, value: parsed });
+            }
           }
         }
         if (!candidates.length) continue;
-        // عند وجود أكثر من رقم في عنصر نصي واحد نأخذ الرقم الأقرب إلى الحافة اليسرى.
-        candidates.sort((a,b) => a.x - b.x);
+        candidates.sort((a, b) => a.x - b.x);
         const validAvg = candidates[0].value;
         const avgCheck = validateAverage(detectedLevel, validAvg);
         const finalName = words.join(' ');
-        const isDuplicate = existingStudents.some(s => s.full_name === finalName && s.section === fallbackSection) ||
+        const isDuplicate =
+          existingStudents.some(s => s.full_name === finalName && s.section === fallbackSection) ||
           [...currentBatch, ...extracted].some(r => r.full_name === finalName && r.section === fallbackSection);
+
         extracted.push({
-          tempId: `row-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
-          full_name: finalName, averageStr: validAvg.toFixed(2), average: validAvg,
-          level: detectedLevel, grade: fallbackGrade, section: fallbackSection,
+          tempId: 'row-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6),
+          full_name: finalName,
+          averageStr: validAvg.toFixed(2),
+          average: validAvg,
+          level: detectedLevel,
+          grade: fallbackGrade,
+          section: fallbackSection,
           distinction: avgCheck.valid ? calculateDistinction(detectedLevel, validAvg) : 'دون تقدير',
-          isValid: avgCheck.valid, isDuplicate,
+          isValid: avgCheck.valid,
+          isDuplicate,
           issueMessage: !avgCheck.valid ? avgCheck.reason : isDuplicate ? 'تنبيه: اسم مكرر في نفس القسم' : undefined
         });
       }
