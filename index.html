@@ -401,22 +401,48 @@
         const words = fullName.split(/\s+/).filter(Boolean);
         if (words.length < 2 || fullName.length < 5) continue;
 
-        const avgItems = items.filter(it =>
-          it.x < pageWidth * 0.20 && Math.abs(it.y - anchor.y) <= 5
+        // في كشف AMATTI يكون المعدل مباشرة بعد خانة الجنس «لا»،
+        // وغالباً يندمج مع العمر والاسم في عنصر PDF واحد قرب العمود الأيمن.
+        const rowBandItems = items.filter(it =>
+          it.x >= pageWidth * 0.55 &&
+          it.x < pageWidth * 0.90 &&
+          Math.abs(it.y - anchor.y) <= 5
         );
-        const candidates = [];
-        for (const it of avgItems) {
-          const matches = it.str.match(/[0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2}/g) || [];
-          for (const value of matches) {
-            const parsed = parseNormalizedNumber(value);
-            if (parsed !== null && parsed >= 0 && parsed <= 20) {
-              candidates.push({ x: it.x, value: parsed });
+        const averagePattern = /(?:لا|نعم)\\s*([0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2})/;
+        let averageText = null;
+        for (const it of rowBandItems) {
+          const match = it.str.match(averagePattern);
+          if (match) { averageText = match[1]; break; }
+        }
+        if (!averageText) {
+          const combinedRow = [...rowBandItems]
+            .sort((a, b) => b.x - a.x)
+            .map(it => it.str)
+            .join(' ');
+          const match = combinedRow.match(averagePattern);
+          if (match) averageText = match[1];
+        }
+
+        let validAvg = averageText ? parseNormalizedNumber(averageText) : null;
+        // احتياط للكشوفات التي تضع المعدل في العمود الأيسر بدلاً من دمجه بعد خانة الجنس.
+        if (validAvg === null || validAvg < 0 || validAvg > 20) {
+          const avgItems = items.filter(it =>
+            it.x < pageWidth * 0.20 && Math.abs(it.y - anchor.y) <= 5
+          );
+          const candidates = [];
+          for (const it of avgItems) {
+            const matches = it.str.match(/[0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2}/g) || [];
+            for (const value of matches) {
+              const parsed = parseNormalizedNumber(value);
+              if (parsed !== null && parsed >= 0 && parsed <= 20) {
+                candidates.push({ x: it.x, value: parsed });
+              }
             }
           }
+          if (!candidates.length) continue;
+          candidates.sort((a, b) => a.x - b.x);
+          validAvg = candidates[0].value;
         }
-        if (!candidates.length) continue;
-        candidates.sort((a, b) => a.x - b.x);
-        const validAvg = candidates[0].value;
         const avgCheck = validateAverage(detectedLevel, validAvg);
         const finalName = words.join(' ');
         const isDuplicate =
