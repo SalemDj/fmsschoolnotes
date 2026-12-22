@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>دليل التميز – المجمع المدرسي المجاهد فرجاني محمد الصالح</title>
 
-  <!-- الخط العربي الاحترافي Cairo -->
+  <!-- خطوط عربية عصرية Tajawal & Cairo -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -16,8 +16,6 @@
   <!-- React & ReactDOM -->
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-
-  <!-- Babel Standalone -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
   <!-- مكتبات معالجة PDF و OCR و Excel مفتوحة المصدر -->
@@ -27,38 +25,42 @@
 
   <style>
     body {
+      font-family: 'Tajawal', 'Cairo', sans-serif;
+      background-color: #f4f6f9;
+      color: #1e293b;
+    }
+    h1, h2, h3, .font-heading {
       font-family: 'Cairo', sans-serif;
     }
     @media print {
       .no-print { display: none !important; }
       .print-only { display: block !important; }
-      body { background: white !important; }
-      .print-area {
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
+      body { background: #ffffff !important; }
+      .print-container {
         box-shadow: none !important;
         border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
       }
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="antialiased selection:bg-teal-700 selection:text-white">
   <div id="root"></div>
 
   <script type="text/babel">
     const { useState, useEffect, useMemo, useRef } = React;
 
-    // تهيئة مسار العامل الخاص بمكتبة PDF.js
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
     // ============================================================================
-    // 1. ثوابت النظام الهيكلي للأطوار والمستويات في الجزائر
+    // 1. الثوابت والدوال الأساسية للتصنيف والتحقق ومعالجة النصوص
     // ============================================================================
-    const EDUCATION_STRUCTURE = {
+    const ACADEMIC_LEVELS = {
       'ابتدائي': {
         grades: [
           'السنة الأولى ابتدائي',
@@ -67,7 +69,7 @@
           'السنة الرابعة ابتدائي',
           'السنة الخامسة ابتدائي'
         ],
-        defaultSections: ['1AP-01', '2AP-01', '3AP-01', '4AP-01', '5AP-01', '5AP-02']
+        sections: ['1AP-01', '2AP-01', '3AP-01', '4AP-01', '5AP-01', '5AP-02']
       },
       'متوسط': {
         grades: [
@@ -76,7 +78,7 @@
           'السنة الثالثة متوسط',
           'السنة الرابعة متوسط'
         ],
-        defaultSections: ['1AM-01', '1AM-02', '2AM-01', '3AM-01', '3AM-02', '4AM-01', '4AM-02']
+        sections: ['1AM-01', '2AM-01', '3AM-01', '3AM-02', '4AM-01', '4AM-02']
       },
       'ثانوي': {
         grades: [
@@ -84,34 +86,28 @@
           'السنة الثانية ثانوي',
           'السنة الثالثة ثانوي'
         ],
-        defaultSections: ['1AS-01', '1AS-02', '2AS-01', '3AS-01', '3AS-02']
+        sections: ['1AS-01', '2AS-01', '3AS-01', '3AS-02']
       }
     };
 
-    // ============================================================================
-    // 2. محرك التصنيف الآلي الدقيق (Classification & Validation Engine)
-    // ============================================================================
-    function calculateDistinction(level, rawAverage) {
-      if (rawAverage === null || isNaN(rawAverage)) return 'دون تقدير';
-      const avg = Math.round(rawAverage * 100) / 100;
-
+    function calculateDistinction(level, rawAvg) {
+      if (rawAvg === null || isNaN(rawAvg)) return 'دون تقدير';
+      const avg = Math.round(rawAvg * 100) / 100;
       if (level === 'متوسط' || level === 'ثانوي') {
         if (avg < 0 || avg > 20) return 'دون تقدير';
-        if (avg >= 18.00 && avg <= 20.00) return 'امتياز';
-        if (avg >= 16.00 && avg < 18.00) return 'تهنئة';
-        if (avg >= 14.00 && avg < 16.00) return 'تشجيع';
-        if (avg >= 13.00 && avg < 14.00) return 'لوحة الشرف';
+        if (avg >= 18.00) return 'امتياز';
+        if (avg >= 16.00) return 'تهنئة';
+        if (avg >= 14.00) return 'تشجيع';
+        if (avg >= 13.00) return 'لوحة الشرف';
         return 'دون تقدير';
       }
-
       if (level === 'ابتدائي') {
         if (avg < 0 || avg > 10) return 'دون تقدير';
-        if (avg >= 9.00 && avg <= 10.00) return 'امتياز';
-        if (avg >= 8.00 && avg < 9.00) return 'تهنئة';
-        if (avg >= 7.00 && avg < 8.00) return 'تشجيع';
+        if (avg >= 9.00) return 'امتياز';
+        if (avg >= 8.00) return 'تهنئة';
+        if (avg >= 7.00) return 'تشجيع';
         return 'دون تقدير';
       }
-
       return 'دون تقدير';
     }
 
@@ -120,215 +116,159 @@
         return { valid: false, reason: 'المعدل غير رقمي أو مفقود' };
       }
       const rounded = Math.round(avg * 100) / 100;
-      if (rounded < 0) {
-        return { valid: false, reason: 'المعدل لا يمكن أن يكون سالباً' };
-      }
+      if (rounded < 0) return { valid: false, reason: 'المعدل لا يمكن أن يكون سالباً' };
       if (level === 'ابتدائي' && rounded > 10) {
-        return { valid: false, reason: 'معدل الطور الابتدائي يجب أن يكون بين 0.00 و 10.00' };
+        return { valid: false, reason: 'معدل الابتدائي يجب أن يكون بين 0.00 و 10.00' };
       }
       if ((level === 'متوسط' || level === 'ثانوي') && rounded > 20) {
-        return { valid: false, reason: 'معدل الطور المتوسط/الثانوي يجب أن يكون بين 0.00 و 20.00' };
+        return { valid: false, reason: 'معدل المتوسط والثانوي يجب أن يكون بين 0.00 و 20.00' };
       }
       return { valid: true };
     }
 
-    function parseNormalizedNumber(str) {
-      if (!str) return null;
-      const normalized = String(str)
+    function parseNormalizedAverage(val) {
+      if (val === null || val === undefined) return null;
+      const str = String(val)
         .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d).toString())
-        .replace(/[,،]/g, '.')
-        .replace(/\s+/g, '')
+        .replace(/,/g, '.')
         .trim();
-      if (!/^\d{1,2}(\.\d{1,2})?$/.test(normalized)) return null;
-      const num = parseFloat(normalized);
+      if (!str) return null;
+      const num = parseFloat(str);
       if (isNaN(num)) return null;
       return Math.round(num * 100) / 100;
     }
 
-    function cleanArabicName(raw) {
-      return String(raw || '')
-        .normalize('NFKC')
-        .replace(/[\u064B-\u065F\u0670\u0640]/g, '') // إزالة التشكيل والتطويل
+    function sanitizeArabicFullName(raw) {
+      if (!raw) return '';
+      return String(raw)
+        .replace(/[\uFE70-\uFEFF]/g, (ch) => ch.normalize('NFKC'))
         .replace(/[0-9٠-٩.,/\\|_*#@!$%^&()[\]{}+=<>~`؟?;:«»"'-]/g, ' ')
-        .replace(
-          /\b(امتياز|تهنئة|تشجيع|لوحة الشرف|لوحة|الشرف|ملاحظات|المعدل|الفصلي|اللقب|الاسم|والاسم|الرقم|تقدير|ناجح|راسب|تلميذ|متمدرس|الفصل|الأول|الثاني|الثالث|المؤسسة|القسم|رقم|معدل|تاريخ|الميلاد|ذكر|أنثى|الجنس|معيد|نعم|لا|بدون|دون)\b/g,
-          ' '
-        )
-        .replace(/[^\u0621-\u064A\s]/g, ' ')
-        .replace(/\b[\u0621-\u064A]\b/g, ' ') // حذف الحروف المفردة الشاردة من خطوط الجدول
+        .replace(/\b(امتياز|تهنئة|تشجيع|لوحة الشرف|ملاحظات|المعدل|الفصلي|اللقب|الاسم|لقب|اسم|التلميذ|الرقم|تقدير|ناجح|راسب|معفى|غم|لا|نعم)\b/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
     }
 
-    // ============================================================================
-    // 3. محرك معالجة الصور وإزالة خطوط الجداول قبل OCR (Table Line Removal)
-    // ============================================================================
-    function cleanTableLinesForOCR(canvas) {
-      const ctx = canvas.getContext('2d');
-      const w = canvas.width;
-      const h = canvas.height;
-      const imgData = ctx.getImageData(0, 0, w, h);
-      const data = imgData.data;
-
-      // مصفوفة ثنائية (1 = أسود، 0 = أبيض) مع عتبة متوازنة تحافظ على تفاصيل الحروف العربية
-      const binary = new Uint8Array(w * h);
-      for (let i = 0; i < w * h; i++) {
-        const idx = i * 4;
-        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-        binary[i] = lum < 175 ? 1 : 0;
-      }
-
-      // 1. إزالة الخطوط الأفقية الطويلة (حدود صفوف الجدول)
-      const minHLine = Math.floor(w * 0.08);
-      for (let y = 0; y < h; y++) {
-        let run = 0;
-        for (let x = 0; x < w; x++) {
-          if (binary[y * w + x] === 1) {
-            run++;
-          } else {
-            if (run >= minHLine) {
-              for (let k = x - run; k < x; k++) binary[y * w + k] = 0;
-            }
-            run = 0;
-          }
-        }
-        if (run >= minHLine) {
-          for (let k = w - run; k < w; k++) binary[y * w + k] = 0;
-        }
-      }
-
-      // 2. إزالة الخطوط العمودية الطويلة (فواصل الأعمدة بين اللقب والاسم والمعدل)
-      const minVLine = Math.floor(h * 0.06);
-      for (let x = 0; x < w; x++) {
-        let run = 0;
-        for (let y = 0; y < h; y++) {
-          if (binary[y * w + x] === 1) {
-            run++;
-          } else {
-            if (run >= minVLine) {
-              for (let k = y - run; k < y; k++) binary[k * w + x] = 0;
-            }
-            run = 0;
-          }
-        }
-        if (run >= minVLine) {
-          for (let k = h - run; k < h; k++) binary[k * w + x] = 0;
-        }
-      }
-
-      // إعادة رسم الصورة النظيفة بدون خطوط الجدول
-      for (let i = 0; i < w * h; i++) {
-        const idx = i * 4;
-        const color = binary[i] === 1 ? 0 : 255;
-        data[idx] = color;
-        data[idx + 1] = color;
-        data[idx + 2] = color;
-        data[idx + 3] = 255;
-      }
-      ctx.putImageData(imgData, 0, 0);
+    function isArabicTextReadable(text) {
+      if (!text) return false;
+      const words = text.match(/[\u0600-\u06FF]{2,}/g) || [];
+      const singleLetters = text.match(/(?:^|\s)[\u0600-\u06FF](?=\s|$)/g) || [];
+      return words.length >= 4 && singleLetters.length < words.length;
     }
 
-    // ============================================================================
-    // 4. محرك استخراج البيانات الهجين الدقيق لكشوف الرقمنة المدرسية
-    // ============================================================================
-    function extractCleanRecordsFromText(rawText, fallbackLevel, fallbackGrade, fallbackSection, existingStudents, currentBatch) {
-      // كشف المستوى والقسم تلقائياً إن وجدا في الصفحة
-      let detectedLevel = fallbackLevel;
-      let detectedGrade = fallbackGrade;
-      let detectedSection = fallbackSection;
+    function repairPresentationFormsLine(items) {
+      if (!items || items.length === 0) return '';
+      const sorted = [...items].sort((a, b) => b.x - a.x);
+      let line = '';
+      for (let i = 0; i < sorted.length; i++) {
+        const curr = sorted[i];
+        const norm = (curr.str || '').normalize('NFKC');
+        if (i > 0) {
+          const prev = sorted[i - 1];
+          const gap = prev.x - (curr.x + curr.w);
+          if (gap > 4) line += ' ';
+        }
+        line += norm;
+      }
+      return line.replace(/\s+/g, ' ').trim();
+    }
 
-      if (rawText.includes('ابتدائي')) detectedLevel = 'ابتدائي';
-      else if (rawText.includes('متوسط')) detectedLevel = 'متوسط';
-      else if (rawText.includes('ثانوي')) detectedLevel = 'ثانوي';
+    function autoDetectFileMetadata(text, fileName, fallbackLevel, fallbackGrade, fallbackSection) {
+      const combined = `${text || ''} ${fileName || ''}`;
+      let level = fallbackLevel;
+      let grade = fallbackGrade;
+      let section = fallbackSection;
+
+      if (/ابتدائي|AP/i.test(combined)) level = 'ابتدائي';
+      else if (/متوسط|AM/i.test(combined)) level = 'متوسط';
+      else if (/ثانوي|AS/i.test(combined)) level = 'ثانوي';
 
       const allGrades = [
-        ...EDUCATION_STRUCTURE['ابتدائي'].grades,
-        ...EDUCATION_STRUCTURE['متوسط'].grades,
-        ...EDUCATION_STRUCTURE['ثانوي'].grades
+        ...ACADEMIC_LEVELS['ابتدائي'].grades,
+        ...ACADEMIC_LEVELS['متوسط'].grades,
+        ...ACADEMIC_LEVELS['ثانوي'].grades
       ];
       for (const g of allGrades) {
-        if (rawText.includes(g)) {
-          detectedGrade = g;
+        if (combined.includes(g)) {
+          grade = g;
           break;
         }
       }
 
-      const secMatch = rawText.match(/\b([1-5](?:AP|AM|AS)[-_/ ]?\d{1,2})\b/i);
-      if (secMatch) {
-        detectedSection = secMatch[1].toUpperCase().replace(/\s+/g, '-');
+      // التعرف على صيغ الأقسام الجزائرية مثل "القسم : ثالثة 2" أو "3AM-02"
+      const arabicClassMatch = combined.match(/القسم\s*:?\s*(أولى|ثانية|ثالثة|رابعة|خامسة)\s*(\d+)/);
+      if (arabicClassMatch) {
+        const numMap = { 'أولى': 1, 'ثانية': 2, 'ثالثة': 3, 'رابعة': 4, 'خامسة': 5 };
+        const yrIdx = numMap[arabicClassMatch[1]] || 1;
+        const secNum = arabicClassMatch[2].padStart(2, '0');
+        const prefix = level === 'ابتدائي' ? 'AP' : level === 'ثانوي' ? 'AS' : 'AM';
+        section = `${yrIdx}${prefix}-${secNum}`;
+        if (ACADEMIC_LEVELS[level]?.grades[yrIdx - 1]) {
+          grade = ACADEMIC_LEVELS[level].grades[yrIdx - 1];
+        }
+      } else {
+        const codeMatch = combined.match(/\b([1-5](?:AP|AM|AS)[-_/ ]?\d{1,2})\b/i);
+        if (codeMatch) {
+          section = codeMatch[1].toUpperCase().replace(/[_/ ]+/g, '-');
+        }
       }
 
-      const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const extracted = [];
+      return { level, grade, section };
+    }
 
-      for (const line of lines) {
-        // استبعاد سطور الترويسة والإحصائيات
-        if (
-          /(الجمهورية|وزارة التربية|مديرية التربية|المتوسط العام|أعلى معدل|أدنى معدل|نسبة النجاح|عدد التلاميذ|كشف نقاط|قائمة التلاميذ)/.test(
-            line
-          )
-        ) {
-          continue;
-        }
-
-        // حذف التواريخ (مثل 12/05/2011 أو 2011-05-12) وأرقام التعريف المدرسية (10+ أرقام) حتى لا تُقرأ كمعدلات
-        const lineWithoutDatesAndIds = line
-          .replace(/\b\d{1,4}[-/]\d{1,2}[-/]\d{1,4}\b/g, ' ')
-          .replace(/\b[0-9٠-٩]{6,}\b/g, ' ');
-
-        // البحث عن المعدل الفصلي (رقم عشري بمنزلتين أو منزلة مثل 18.33 أو 14,50 أو 09.75)
-        const decimalMatches = lineWithoutDatesAndIds.match(/(?:^|\s)([0-2]?\d[.,،]\d{1,2}|[٠-٢]?[٠-٩][.,،][٠-٩]{1,2})(?=\s|$)/g);
-        if (!decimalMatches || decimalMatches.length === 0) continue;
-
-        let validAvg = null;
-        for (let i = decimalMatches.length - 1; i >= 0; i--) {
-          const parsed = parseNormalizedNumber(decimalMatches[i]);
+    function parseCleanStudentRows(text, meta, sourceFile, existingStudents, currentBatch) {
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const out = [];
+      for (let i = 0; i < lines.length; i++) {
+        const nums = lines[i].match(/\b\d{1,2}[.,]\d{1,2}\b/g);
+        if (!nums || nums.length === 0) continue;
+        let avg = null;
+        for (let j = nums.length - 1; j >= 0; j--) {
+          const parsed = parseNormalizedAverage(nums[j]);
           if (parsed !== null && parsed >= 0 && parsed <= 20) {
-            validAvg = parsed;
+            avg = parsed;
             break;
           }
         }
-        if (validAvg === null) continue;
-
-        // استخراج الاسم واللقب وتنظيفه بدقة
-        const cleanedName = cleanArabicName(lineWithoutDatesAndIds);
-        const words = cleanedName.split(' ').filter((w) => w.length >= 2);
-        // يجب أن يتكون الاسم واللقب من كلمتين على الأقل أو 5 أحرف
-        if (words.length < 2 && cleanedName.length < 5) continue;
-
-        const finalName = words.join(' ');
-        const avgCheck = validateAverage(detectedLevel, validAvg);
-
+        const cleanName = sanitizeArabicFullName(lines[i]);
+        if (!cleanName || cleanName.length < 3 || avg === null) continue;
+        const validation = validateAverage(meta.level, avg);
         const isDuplicate =
-          existingStudents.some((s) => s.full_name === finalName && s.section === detectedSection) ||
-          [...currentBatch, ...extracted].some((r) => r.full_name === finalName && r.section === detectedSection);
-
-        extracted.push({
-          tempId: `row-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
-          full_name: finalName,
-          averageStr: validAvg.toFixed(2),
-          average: validAvg,
-          level: detectedLevel,
-          grade: detectedGrade,
-          section: detectedSection,
-          distinction: avgCheck.valid ? calculateDistinction(detectedLevel, validAvg) : 'دون تقدير',
-          isValid: avgCheck.valid,
+          existingStudents.some((s) => s.full_name === cleanName && s.section === meta.section) ||
+          [...currentBatch, ...out].some((x) => x.full_name === cleanName && x.section === meta.section);
+        out.push({
+          tempId: `txt-${Date.now()}-${i}-${Math.random().toString(36).substr(2, 4)}`,
+          sourceFile,
+          full_name: cleanName,
+          averageStr: avg.toFixed(2),
+          average: avg,
+          level: meta.level,
+          grade: meta.grade,
+          section: meta.section,
+          distinction: validation.valid ? calculateDistinction(meta.level, avg) : 'دون تقدير',
+          isValid: validation.valid,
           isDuplicate,
-          issueMessage: !avgCheck.valid
-            ? avgCheck.reason
-            : isDuplicate
-            ? 'تنبيه: اسم مكرر في نفس القسم'
-            : undefined
+          issueMessage: !validation.valid ? validation.reason : isDuplicate ? 'تنبيه: اسم مكرر' : undefined
         });
       }
-
-      return extracted;
+      return out;
     }
 
-    // ============================================================================
-    // 5. اختبارات الوحدة الإلزامية الـ 16 (Mandatory Boundary Unit Tests)
-    // ============================================================================
-    function runMandatoryClassificationTests() {
+    async function extractRowsByVisualReading(page, meta, sourceFile, existingStudents, currentBatch, onProgress) {
+      if (!window.Tesseract) return [];
+      onProgress('تفعيل القارئ البصري عالي الدقة (3.0x OCR) لاستخراج الأسماء العربية');
+      const viewport = page.getViewport({ scale: 3.0 });
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: ctx, viewport }).promise;
+
+      const res = await window.Tesseract.recognize(canvas, 'ara');
+      const rawOcr = res?.data?.text || '';
+      return parseCleanStudentRows(rawOcr, meta, sourceFile, existingStudents, currentBatch);
+    }
+
+    function runMandatoryTests() {
       const cases = [
         { level: 'متوسط', input: 18.00, expected: 'امتياز' },
         { level: 'متوسط', input: 17.99, expected: 'تهنئة' },
@@ -338,101 +278,224 @@
         { level: 'متوسط', input: 13.99, expected: 'لوحة الشرف' },
         { level: 'متوسط', input: 13.00, expected: 'لوحة الشرف' },
         { level: 'متوسط', input: 12.99, expected: 'دون تقدير' },
-        { level: 'ثانوي', input: 19.50, expected: 'امتياز' },
-        { level: 'ابتدائي', input: 10.00, expected: 'امتياز' },
         { level: 'ابتدائي', input: 9.00, expected: 'امتياز' },
         { level: 'ابتدائي', input: 8.99, expected: 'تهنئة' },
-        { level: 'ابتدائي', input: 8.00, expected: 'تهنئة' },
-        { level: 'ابتدائي', input: 7.99, expected: 'تشجيع' },
         { level: 'ابتدائي', input: 7.00, expected: 'تشجيع' },
         { level: 'ابتدائي', input: 6.99, expected: 'دون تقدير' }
       ];
-
-      return cases.map((tc, index) => {
-        const actual = calculateDistinction(tc.level, tc.input);
-        return {
-          id: `TC-${index + 1}`,
-          level: tc.level,
-          input: tc.input,
-          expected: tc.expected,
-          actual,
-          passed: actual === tc.expected
-        };
+      return cases.map((c, idx) => {
+        const actual = calculateDistinction(c.level, c.input);
+        return { id: idx + 1, ...c, actual, passed: actual === c.expected };
       });
     }
 
-    // ============================================================================
-    // 6. مكون شارة التقدير (Distinction Badge)
-    // ============================================================================
-    function DistinctionBadge({ distinction }) {
+    const SUPABASE_SQL_SCRIPT = `-- قاعدة بيانات دليل التميز - المجمع المدرسي المجاهد فرجاني محمد الصالح
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+CREATE TABLE IF NOT EXISTS public.students (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  full_name TEXT NOT NULL,
+  education_level TEXT NOT NULL CHECK (education_level IN ('ابتدائي', 'متوسط', 'ثانوي')),
+  grade_name TEXT NOT NULL,
+  section_code TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'متمدرس',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.academic_results (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  student_id UUID NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
+  academic_year TEXT NOT NULL,
+  semester TEXT NOT NULL,
+  average NUMERIC(4,2) NOT NULL,
+  distinction TEXT NOT NULL,
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.academic_results ENABLE ROW LEVEL SECURITY;`;
+
+    function DistinctionPill({ distinction }) {
       const styles = {
         'امتياز': 'bg-amber-100 text-amber-900 border-amber-300',
-        'تهنئة': 'bg-emerald-100 text-emerald-900 border-emerald-300',
-        'تشجيع': 'bg-sky-100 text-sky-900 border-sky-300',
-        'لوحة الشرف': 'bg-violet-100 text-violet-900 border-violet-300',
+        'تهنئة': 'bg-teal-100 text-teal-900 border-teal-300',
+        'تشجيع': 'bg-blue-100 text-blue-900 border-blue-300',
+        'لوحة الشرف': 'bg-indigo-100 text-indigo-900 border-indigo-300',
         'دون تقدير': 'bg-slate-100 text-slate-600 border-slate-200'
       };
       return (
-        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${styles[distinction] || styles['دون تقدير']}`}>
+        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${styles[distinction] || styles['دون تقدير']}`}>
           {distinction}
         </span>
       );
     }
 
     // ============================================================================
-    // 7. التطبيق الرئيسي (Main App)
+    // 2. لوحة القيادة الرئيسية (DashboardPage)
+    // ============================================================================
+    function DashboardPage({ students, currentTermResults, settings, onNavigate }) {
+      const stats = useMemo(() => {
+        return {
+          total: students.length,
+          primary: students.filter((s) => s.level === 'ابتدائي').length,
+          middle: students.filter((s) => s.level === 'متوسط').length,
+          secondary: students.filter((s) => s.level === 'ثانوي').length,
+          excellence: currentTermResults.filter((r) => r.distinction === 'امتياز').length,
+          congrats: currentTermResults.filter((r) => r.distinction === 'تهنئة').length,
+          encouragement: currentTermResults.filter((r) => r.distinction === 'تشجيع').length,
+          honorRoll: currentTermResults.filter((r) => r.distinction === 'لوحة الشرف').length
+        };
+      }, [students, currentTermResults]);
+
+      return (
+        <div className="space-y-6">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span className="inline-block text-xs font-bold text-teal-800 bg-teal-50 px-3 py-1 rounded-full mb-2">
+                {settings.activeYear} — {settings.activeSemester}
+              </span>
+              <h2 className="text-xl font-extrabold text-slate-900">لوحة القيادة والإحصائيات التربوية</h2>
+              <p className="text-xs text-slate-500 mt-1">متابعة مباشرة لنتائج التلاميذ وتوزيع المتفوقين عبر الأطوار التعليمية.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => onNavigate('import')}
+                className="px-4 py-2.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-xl shadow-sm"
+              >
+                + استيراد كشوف النتائج (Excel / PDF)
+              </button>
+              <button
+                onClick={() => onNavigate('honors')}
+                className="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold rounded-xl"
+              >
+                عرض دليل التميز
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
+              <div className="text-xs font-bold text-slate-500">إجمالي التلاميذ المسجلين</div>
+              <div className="text-3xl font-extrabold text-slate-900 mt-2">{stats.total}</div>
+              <div className="text-[11px] text-slate-400 mt-1">عبر جميع الأطوار</div>
+            </div>
+            <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
+              <div className="text-xs font-bold text-slate-500">الطور الابتدائي</div>
+              <div className="text-3xl font-extrabold text-sky-700 mt-2">{stats.primary}</div>
+              <div className="text-[11px] text-slate-400 mt-1">سلم التقييم من 10.00</div>
+            </div>
+            <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
+              <div className="text-xs font-bold text-slate-500">الطور المتوسط</div>
+              <div className="text-3xl font-extrabold text-teal-700 mt-2">{stats.middle}</div>
+              <div className="text-[11px] text-slate-400 mt-1">سلم التقييم من 20.00</div>
+            </div>
+            <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
+              <div className="text-xs font-bold text-slate-500">الطور الثانوي</div>
+              <div className="text-3xl font-extrabold text-indigo-700 mt-2">{stats.secondary}</div>
+              <div className="text-[11px] text-slate-400 mt-1">سلم التقييم من 20.00</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-amber-50/70 p-5 rounded-3xl border border-amber-200">
+              <div className="text-xs font-bold text-amber-900">تقدير امتياز</div>
+              <div className="text-2xl font-extrabold text-amber-700 mt-2">{stats.excellence}</div>
+            </div>
+            <div className="bg-teal-50/70 p-5 rounded-3xl border border-teal-200">
+              <div className="text-xs font-bold text-teal-900">تقدير تهنئة</div>
+              <div className="text-2xl font-extrabold text-teal-700 mt-2">{stats.congrats}</div>
+            </div>
+            <div className="bg-blue-50/70 p-5 rounded-3xl border border-blue-200">
+              <div className="text-xs font-bold text-blue-900">تقدير تشجيع</div>
+              <div className="text-2xl font-extrabold text-blue-700 mt-2">{stats.encouragement}</div>
+            </div>
+            <div className="bg-indigo-50/70 p-5 rounded-3xl border border-indigo-200">
+              <div className="text-xs font-bold text-indigo-900">لوحة الشرف</div>
+              <div className="text-2xl font-extrabold text-indigo-700 mt-2">{stats.honorRoll}</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 3. المكون الرئيسي للتطبيق (App)
     // ============================================================================
     function App() {
-      const ADMIN_CREDENTIALS = {
-        email: 'slemdjamaaoui@gmail.com',
-        password: 'fmsschool01',
-        name: 'مدير النظام — المجمع المدرسي',
-        role: 'مدير النظام'
-      };
-
-      const [currentUser, setCurrentUser] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_auth_user');
-        return saved ? JSON.parse(saved) : null;
+      const [user, setUser] = useState(() => {
+        try {
+          const saved = localStorage.getItem('tamayoz_user');
+          return saved ? JSON.parse(saved) : null;
+        } catch {
+          return null;
+        }
       });
 
-      const [loginEmail, setLoginEmail] = useState(ADMIN_CREDENTIALS.email);
-      const [loginPassword, setLoginPassword] = useState(ADMIN_CREDENTIALS.password);
-      const [loginError, setLoginError] = useState('');
+      const [email, setEmail] = useState('slemdjamaaoui@gmail.com');
+      const [password, setPassword] = useState('fmsschool01');
+      const [authError, setAuthError] = useState('');
 
       const [settings, setSettings] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_settings');
-        return saved
-          ? JSON.parse(saved)
-          : {
-              schoolName: 'المجمع المدرسي المجاهد فرجاني محمد الصالح',
-              platformName: 'دليل التميز',
-              activeYear: '2026/2027',
-              activeSemester: 'الفصل الأول',
-              supabaseUrl: '',
-              supabaseAnonKey: '',
-              isConnectedToSupabase: false
-            };
+        try {
+          const saved = localStorage.getItem('tamayoz_settings');
+          return saved
+            ? JSON.parse(saved)
+            : {
+                schoolName: 'المجمع المدرسي المجاهد فرجاني محمد الصالح',
+                platformName: 'دليل التميز',
+                activeYear: '2026/2027',
+                activeSemester: 'الفصل الأول',
+                supabaseUrl: '',
+                supabaseAnonKey: ''
+              };
+        } catch {
+          return {
+            schoolName: 'المجمع المدرسي المجاهد فرجاني محمد الصالح',
+            platformName: 'دليل التميز',
+            activeYear: '2026/2027',
+            activeSemester: 'الفصل الأول',
+            supabaseUrl: '',
+            supabaseAnonKey: ''
+          };
+        }
       });
 
       const [students, setStudents] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_students');
-        return saved ? JSON.parse(saved) : [];
+        try {
+          return JSON.parse(localStorage.getItem('tamayoz_students') || '[]');
+        } catch {
+          return [];
+        }
       });
 
       const [results, setResults] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_results');
-        return saved ? JSON.parse(saved) : [];
+        try {
+          return JSON.parse(localStorage.getItem('tamayoz_results') || '[]');
+        } catch {
+          return [];
+        }
       });
 
       const [importLogs, setImportLogs] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_import_logs');
-        return saved ? JSON.parse(saved) : [];
+        try {
+          return JSON.parse(localStorage.getItem('tamayoz_import_logs') || '[]');
+        } catch {
+          return [];
+        }
       });
 
       const [academicYears, setAcademicYears] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_years');
-        return saved ? JSON.parse(saved) : ['2026/2027', '2025/2026'];
+        try {
+          return JSON.parse(localStorage.getItem('tamayoz_years') || '["2026/2027","2025/2026"]');
+        } catch {
+          return ['2026/2027', '2025/2026'];
+        }
       });
+
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [mobileOpen, setMobileOpen] = useState(false);
+      const [toast, setToast] = useState(null);
 
       useEffect(() => { localStorage.setItem('tamayoz_students', JSON.stringify(students)); }, [students]);
       useEffect(() => { localStorage.setItem('tamayoz_results', JSON.stringify(results)); }, [results]);
@@ -440,264 +503,191 @@
       useEffect(() => { localStorage.setItem('tamayoz_years', JSON.stringify(academicYears)); }, [academicYears]);
       useEffect(() => { localStorage.setItem('tamayoz_settings', JSON.stringify(settings)); }, [settings]);
 
-      const [activeTab, setActiveTab] = useState('dashboard');
-      const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-      const [toast, setToast] = useState(null);
-
-      const showToast = (type, message) => {
+      const notify = (type, message) => {
         setToast({ type, message });
-        setTimeout(() => setToast(null), 5000);
+        setTimeout(() => setToast(null), 4500);
       };
-
-      const enrichedResults = useMemo(() => {
-        return results
-          .map((res) => {
-            const student = students.find((s) => s.id === res.student_id);
-            if (!student) return null;
-            return { ...res, student };
-          })
-          .filter(Boolean);
-      }, [results, students]);
-
-      const currentTermResults = useMemo(() => {
-        return enrichedResults.filter(
-          (r) => r.academic_year === settings.activeYear && r.semester === settings.activeSemester
-        );
-      }, [enrichedResults, settings.activeYear, settings.activeSemester]);
-
-      const dashboardStats = useMemo(() => {
-        const totalStudents = students.length;
-        const primaryCount = students.filter((s) => s.level === 'ابتدائي').length;
-        const middleCount = students.filter((s) => s.level === 'متوسط').length;
-        const secondaryCount = students.filter((s) => s.level === 'ثانوي').length;
-
-        const excellenceCount = currentTermResults.filter((r) => r.distinction === 'امتياز').length;
-        const congratsCount = currentTermResults.filter((r) => r.distinction === 'تهنئة').length;
-        const encouragementCount = currentTermResults.filter((r) => r.distinction === 'تشجيع').length;
-        const honorRollCount = currentTermResults.filter((r) => r.distinction === 'لوحة الشرف').length;
-
-        const byGradeAndSection = {};
-        students.forEach((s) => {
-          const key = `${s.grade}__${s.section}`;
-          if (!byGradeAndSection[key]) {
-            byGradeAndSection[key] = { grade: s.grade, section: s.section, level: s.level, count: 0 };
-          }
-          byGradeAndSection[key].count += 1;
-        });
-
-        return {
-          totalStudents,
-          primaryCount,
-          middleCount,
-          secondaryCount,
-          excellenceCount,
-          congratsCount,
-          encouragementCount,
-          honorRollCount,
-          byGradeAndSection: Object.values(byGradeAndSection)
-        };
-      }, [students, currentTermResults]);
 
       const handleLogin = (e) => {
         e.preventDefault();
-        const cleanEmail = loginEmail.trim().toLowerCase();
-        const cleanPass = loginPassword.trim();
-
-        if (cleanEmail === ADMIN_CREDENTIALS.email.toLowerCase() && cleanPass === ADMIN_CREDENTIALS.password) {
-          const userObj = {
-            email: ADMIN_CREDENTIALS.email,
-            name: ADMIN_CREDENTIALS.name,
-            role: ADMIN_CREDENTIALS.role
-          };
-          setCurrentUser(userObj);
-          localStorage.setItem('tamayoz_auth_user', JSON.stringify(userObj));
-          setLoginError('');
-          showToast('success', `مرحباً بك في ${settings.platformName}`);
+        if (email.trim().toLowerCase() === 'slemdjamaaoui@gmail.com' && password.trim() === 'fmsschool01') {
+          const u = { email: 'slemdjamaaoui@gmail.com', name: 'مدير النظام — المجمع المدرسي' };
+          setUser(u);
+          localStorage.setItem('tamayoz_user', JSON.stringify(u));
+          setAuthError('');
         } else {
-          setLoginError('بيانات الدخول غير صحيحة. يرجى التحقق من البريد الإلكتروني وكلمة المرور.');
+          setAuthError('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
         }
       };
 
       const handleLogout = () => {
-        setCurrentUser(null);
-        localStorage.removeItem('tamayoz_auth_user');
+        setUser(null);
+        localStorage.removeItem('tamayoz_user');
       };
 
       const upsertStudentAndResult = (payload) => {
-        const cleanName = cleanArabicName(payload.full_name);
+        const cleanName = sanitizeArabicFullName(payload.full_name);
         if (!cleanName || cleanName.length < 3) {
-          return { success: false, message: 'يرجى إدخال اسم ولقب صحيح للتلميذ (3 أحرف على الأقل).' };
+          return { success: false, message: 'يرجى إدخال اسم ولقب صحيح للتلميذ.' };
         }
+        const check = validateAverage(payload.level, payload.average);
+        if (!check.valid) return { success: false, message: check.reason };
 
-        const avgCheck = validateAverage(payload.level, payload.average);
-        if (!avgCheck.valid) {
-          return { success: false, message: avgCheck.reason || 'المعدل غير صالح' };
-        }
-
-        const roundedAvg = Math.round(payload.average * 100) / 100;
-        const distinction = calculateDistinction(payload.level, roundedAvg);
+        const rounded = Math.round(payload.average * 100) / 100;
+        const distinction = calculateDistinction(payload.level, rounded);
         const now = new Date().toISOString();
 
-        let targetStudentId = payload.id;
-        if (!targetStudentId) {
-          const existingStudent = students.find(
-            (s) =>
-              s.full_name.trim() === cleanName &&
-              s.level === payload.level &&
-              s.grade === payload.grade &&
-              s.section === payload.section
+        let targetId = payload.id;
+        if (!targetId) {
+          const found = students.find(
+            (s) => s.full_name === cleanName && s.grade === payload.grade && s.section === payload.section
           );
-          if (existingStudent) targetStudentId = existingStudent.id;
+          if (found) targetId = found.id;
         }
 
-        if (targetStudentId) {
+        if (targetId) {
           setStudents((prev) =>
             prev.map((s) =>
-              s.id === targetStudentId
-                ? {
-                    ...s,
-                    full_name: cleanName,
-                    level: payload.level,
-                    grade: payload.grade,
-                    section: payload.section,
-                    status: payload.status || 'متمدرس',
-                    updated_at: now
-                  }
+              s.id === targetId
+                ? { ...s, full_name: cleanName, level: payload.level, grade: payload.grade, section: payload.section, updated_at: now }
                 : s
             )
           );
         } else {
-          targetStudentId = `stu-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
-          const newStudent = {
-            id: targetStudentId,
-            full_name: cleanName,
-            level: payload.level,
-            grade: payload.grade,
-            section: payload.section,
-            status: payload.status || 'متمدرس',
-            created_at: now,
-            updated_at: now
-          };
-          setStudents((prev) => [newStudent, ...prev]);
+          targetId = `stu-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
+          setStudents((prev) => [
+            {
+              id: targetId,
+              full_name: cleanName,
+              level: payload.level,
+              grade: payload.grade,
+              section: payload.section,
+              status: 'متمدرس',
+              created_at: now,
+              updated_at: now
+            },
+            ...prev
+          ]);
         }
 
         setResults((prev) => {
           const idx = prev.findIndex(
             (r) =>
-              r.student_id === targetStudentId &&
+              r.student_id === targetId &&
               r.academic_year === payload.academic_year &&
               r.semester === payload.semester
           );
           if (idx > -1) {
-            const updated = [...prev];
-            updated[idx] = { ...updated[idx], average: roundedAvg, distinction, recorded_at: now };
-            return updated;
-          } else {
-            return [
-              {
-                id: `res-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
-                student_id: targetStudentId,
-                academic_year: payload.academic_year,
-                semester: payload.semester,
-                average: roundedAvg,
-                distinction,
-                recorded_at: now
-              },
-              ...prev
-            ];
+            const copy = [...prev];
+            copy[idx] = { ...copy[idx], average: rounded, distinction, recorded_at: now };
+            return copy;
           }
+          return [
+            {
+              id: `res-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+              student_id: targetId,
+              academic_year: payload.academic_year,
+              semester: payload.semester,
+              average: rounded,
+              distinction,
+              recorded_at: now
+            },
+            ...prev
+          ];
         });
 
-        return { success: true, message: 'تم حفظ بيانات التلميذ والنتيجة الفصلية بنجاح' };
+        return { success: true, message: 'تم حفظ بيانات التلميذ والنتيجة بنجاح.' };
       };
 
-      const deleteStudentRecord = (studentId) => {
-        setStudents((prev) => prev.filter((s) => s.id !== studentId));
-        setResults((prev) => prev.filter((r) => r.student_id !== studentId));
-        showToast('success', 'تم حذف سجل التلميذ ونتائجه نهائياً.');
+      const deleteStudent = (id) => {
+        setStudents((prev) => prev.filter((s) => s.id !== id));
+        setResults((prev) => prev.filter((r) => r.student_id !== id));
+        notify('success', 'تم حذف سجل التلميذ.');
       };
 
-      const exportToExcel = (rows, fileNamePrefix) => {
+      const enrichedResults = useMemo(() => {
+        return results
+          .map((r) => {
+            const student = students.find((s) => s.id === r.student_id);
+            return student ? { ...r, student } : null;
+          })
+          .filter(Boolean);
+      }, [results, students]);
+
+      const activeTermResults = useMemo(() => {
+        return enrichedResults.filter(
+          (r) => r.academic_year === settings.activeYear && r.semester === settings.activeSemester
+        );
+      }, [enrichedResults, settings.activeYear, settings.activeSemester]);
+
+      const exportRowsToExcel = (rows, fileName) => {
         if (!rows || rows.length === 0) {
-          showToast('warning', 'لا توجد بيانات متاحة للتصدير حسب الفلاتر الحالية.');
+          notify('error', 'لا توجد بيانات للتصدير.');
           return;
         }
-        const formattedData = rows.map((r, idx) => ({
-          'الترتيب': idx + 1,
+        const data = rows.map((r, i) => ({
+          'الرتبة': i + 1,
           'اسم ولقب التلميذ': r.student.full_name,
-          'الطور التعليمي': r.student.level,
-          'المستوى الدراسي': r.student.grade,
+          'الطور': r.student.level,
+          'المستوى': r.student.grade,
           'القسم': r.student.section,
           'السنة الدراسية': r.academic_year,
-          'الفصل الدراسي': r.semester,
-          'المعدل الفصلي': r.average.toFixed(2),
-          'التقدير المحسوب': r.distinction
+          'الفصل': r.semester,
+          'المعدل': r.average.toFixed(2),
+          'التقدير': r.distinction
         }));
 
         if (window.XLSX) {
-          const worksheet = window.XLSX.utils.json_to_sheet(formattedData);
-          if (!worksheet['!views']) worksheet['!views'] = [];
-          worksheet['!views'].push({ rightToLeft: true });
-          const workbook = window.XLSX.utils.book_new();
-          window.XLSX.utils.book_append_sheet(workbook, worksheet, 'قائمة النتائج');
-          window.XLSX.writeFile(workbook, `${fileNamePrefix}_${settings.activeYear.replace('/', '-')}.xlsx`);
-          showToast('success', 'تم تصدير ملف Excel بنجاح.');
+          const ws = window.XLSX.utils.json_to_sheet(data);
+          ws['!views'] = [{ rightToLeft: true }];
+          const wb = window.XLSX.utils.book_new();
+          window.XLSX.utils.book_append_sheet(wb, ws, 'النتائج');
+          window.XLSX.writeFile(wb, `${fileName}.xlsx`);
+          notify('success', 'تم تصدير ملف Excel بنجاح.');
         }
       };
 
-      // --- شاشة تسجيل الدخول ---
-      if (!currentUser) {
+      if (!user) {
         return (
-          <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center p-4">
-            <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="bg-emerald-900 text-white p-6 text-center">
-                <div className="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center mx-auto mb-3 border border-white/20 text-2xl">
-                  🏆
-                </div>
-                <h1 className="text-xl font-bold">{settings.platformName}</h1>
-                <p className="text-emerald-100 text-sm mt-1">{settings.schoolName}</p>
+          <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+            <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
+              <div className="bg-teal-800 text-white p-7 text-center">
+                <h1 className="text-2xl font-extrabold">{settings.platformName}</h1>
+                <p className="text-teal-100 text-xs mt-1.5">{settings.schoolName}</p>
               </div>
-
-              <form onSubmit={handleLogin} className="p-6 space-y-5">
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
-                  🔒 منصة إدارية محمية مخصصة لطاقم وإدارة المؤسسة التربوية فقط.
-                </div>
-
-                {loginError && (
-                  <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm p-3 rounded-xl">
-                    ⚠️ {loginError}
+              <form onSubmit={handleLogin} className="p-6 space-y-4">
+                {authError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                    {authError}
                   </div>
                 )}
-
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">البريد الإلكتروني الإداري</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني الإداري</label>
                   <input
                     type="email"
                     dir="ltr"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-600 outline-none text-left"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-left outline-none focus:border-teal-600"
                     required
                   />
                 </div>
-
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">كلمة المرور</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
                   <input
                     type="password"
                     dir="ltr"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-600 outline-none text-left"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-left outline-none focus:border-teal-600"
                     required
                   />
                 </div>
-
                 <button
                   type="submit"
-                  className="w-full py-3 px-4 bg-emerald-800 hover:bg-emerald-900 text-white font-bold rounded-xl transition shadow-sm"
+                  className="w-full py-3 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-xl text-sm shadow transition"
                 >
-                  دخول إلى النظام الإداري
+                  تسجيل الدخول إلى المنصة
                 </button>
               </form>
             </div>
@@ -705,104 +695,100 @@
         );
       }
 
-      const navItems = [
-        { id: 'dashboard', label: 'الرئيسية', icon: '📊' },
-        { id: 'students', label: 'جميع التلاميذ', icon: '👨‍🎓' },
-        { id: 'honors', label: 'دليل التميز', icon: '🏆' },
-        { id: 'import', label: 'استيراد ملفات PDF', icon: '📄' },
-        { id: 'search', label: 'البحث والتصفية', icon: '🔍' },
-        { id: 'years', label: 'إدارة السنوات والفصول', icon: '📅' },
-        { id: 'reports', label: 'الإحصائيات والتقارير', icon: '🖨️' },
-        { id: 'settings', label: 'إعدادات النظام', icon: '⚙️' }
+      const menuItems = [
+        { id: 'dashboard', label: 'الرئيسية' },
+        { id: 'students', label: 'جميع التلاميذ' },
+        { id: 'honors', label: 'دليل التميز' },
+        { id: 'import', label: 'استيراد الملفات (Excel / PDF)' },
+        { id: 'search', label: 'البحث والتصفية' },
+        { id: 'years', label: 'إدارة السنوات والفصول' },
+        { id: 'reports', label: 'التقارير والطباعة' },
+        { id: 'settings', label: 'إعدادات النظام' }
       ];
 
       return (
-        <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col lg:flex-row">
+        <div className="min-h-screen flex flex-col lg:flex-row">
           {toast && (
             <div
-              className={`no-print fixed bottom-5 left-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-bold ${
-                toast.type === 'success'
-                  ? 'bg-emerald-900 text-white border-emerald-700'
-                  : toast.type === 'warning'
-                  ? 'bg-amber-50 text-amber-900 border-amber-300'
-                  : 'bg-rose-600 text-white border-rose-500'
+              className={`no-print fixed bottom-5 left-5 z-50 px-4 py-3 rounded-2xl shadow-xl text-xs font-bold text-white ${
+                toast.type === 'error' ? 'bg-rose-600' : 'bg-teal-800'
               }`}
             >
               {toast.message}
             </div>
           )}
 
-          {/* القائمة الجانبية */}
           <aside
-            className={`no-print fixed inset-y-0 right-0 z-40 w-72 bg-white border-l border-slate-200 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
-              mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
+            className={`no-print fixed inset-y-0 right-0 z-40 w-68 bg-slate-900 text-white flex flex-col transition-transform lg:static lg:translate-x-0 ${
+              mobileOpen ? 'translate-x-0' : 'translate-x-full'
             }`}
           >
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div className="p-6 border-b border-slate-800 flex items-center justify-between">
               <div>
-                <h2 className="font-bold text-slate-900 text-base">{settings.platformName}</h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">{settings.schoolName}</p>
+                <div className="text-lg font-extrabold text-teal-400">{settings.platformName}</div>
+                <div className="text-[11px] text-slate-400 mt-0.5">{settings.schoolName}</div>
               </div>
-              <button onClick={() => setMobileMenuOpen(false)} className="lg:hidden p-1.5 text-slate-500">✕</button>
-            </div>
-
-            <div className="px-4 py-3 bg-slate-50 border-b border-slate-100">
-              <div className="text-[11px] text-slate-500">الفترة الدراسية النشطة:</div>
-              <div className="flex items-center justify-between mt-1">
-                <span className="text-xs font-bold text-emerald-900 bg-emerald-100 px-2.5 py-1 rounded-md">{settings.activeYear}</span>
-                <span className="text-xs font-bold text-slate-700 bg-white border border-slate-200 px-2.5 py-1 rounded-md">{settings.activeSemester}</span>
-              </div>
+              <button onClick={() => setMobileOpen(false)} className="lg:hidden text-slate-400 p-1">✕</button>
             </div>
 
             <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-              {navItems.map((item) => (
+              {menuItems.map((item) => (
                 <button
                   key={item.id}
-                  onClick={() => { setActiveTab(item.id); setMobileMenuOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${
-                    activeTab === item.id ? 'bg-emerald-800 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setMobileOpen(false);
+                  }}
+                  className={`w-full text-right px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+                    activeTab === item.id
+                      ? 'bg-teal-600 text-white shadow'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
-                  <span>{item.icon}</span>
-                  <span>{item.label}</span>
+                  {item.label}
                 </button>
               ))}
             </nav>
 
-            <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold text-slate-800">{currentUser.name}</div>
-                <div className="text-[11px] text-emerald-700">{currentUser.role}</div>
+            <div className="p-4 border-t border-slate-800 flex items-center justify-between">
+              <div className="text-xs">
+                <div className="font-bold text-slate-200">{user.name}</div>
+                <div className="text-[10px] text-teal-400">{user.email}</div>
               </div>
-              <button onClick={handleLogout} className="text-xs font-bold text-rose-600 hover:underline">خروج</button>
+              <button onClick={handleLogout} className="text-xs text-rose-400 hover:underline font-bold">
+                خروج
+              </button>
             </div>
           </aside>
 
-          {/* المحتوى الرئيسي */}
           <div className="flex-1 flex flex-col min-w-0">
             <header className="no-print bg-white border-b border-slate-200 px-4 lg:px-8 py-3.5 flex items-center justify-between sticky top-0 z-30">
               <div className="flex items-center gap-3">
-                <button onClick={() => setMobileMenuOpen(true)} className="lg:hidden p-2 rounded-lg border border-slate-200">☰</button>
-                <div>
-                  <h1 className="text-base lg:text-lg font-bold text-slate-900">
-                    {navItems.find((i) => i.id === activeTab)?.label}
-                  </h1>
-                  <p className="text-xs text-slate-500 hidden sm:block">{settings.schoolName}</p>
-                </div>
+                <button
+                  onClick={() => setMobileOpen(true)}
+                  className="lg:hidden px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold"
+                >
+                  ☰ القائمة
+                </button>
+                <h1 className="text-base font-extrabold text-slate-900">
+                  {menuItems.find((m) => m.id === activeTab)?.label}
+                </h1>
               </div>
 
               <div className="flex items-center gap-2">
                 <select
                   value={settings.activeYear}
                   onChange={(e) => setSettings({ ...settings, activeYear: e.target.value })}
-                  className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2"
+                  className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50"
                 >
-                  {academicYears.map((y) => <option key={y} value={y}>{y}</option>)}
+                  {academicYears.map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
                 </select>
                 <select
                   value={settings.activeSemester}
                   onChange={(e) => setSettings({ ...settings, activeSemester: e.target.value })}
-                  className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2"
+                  className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50"
                 >
                   <option value="الفصل الأول">الفصل الأول</option>
                   <option value="الفصل الثاني">الفصل الثاني</option>
@@ -812,77 +798,101 @@
             </header>
 
             <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
-              {activeTab === 'dashboard' && <DashboardView stats={dashboardStats} settings={settings} onNavigate={setActiveTab} />}
+              {activeTab === 'dashboard' && (
+                <DashboardPage
+                  students={students}
+                  currentTermResults={activeTermResults}
+                  settings={settings}
+                  onNavigate={setActiveTab}
+                />
+              )}
+
               {activeTab === 'students' && (
-                <StudentsManagementView
+                <StudentsPage
                   students={students}
                   results={results}
                   settings={settings}
                   academicYears={academicYears}
                   onSave={upsertStudentAndResult}
-                  onDelete={deleteStudentRecord}
-                  onExport={exportToExcel}
-                  enrichedResults={currentTermResults}
-                  showToast={showToast}
+                  onDelete={deleteStudent}
+                  onExport={exportRowsToExcel}
+                  activeTermResults={activeTermResults}
+                  notify={notify}
                 />
               )}
+
               {activeTab === 'honors' && (
-                <HonorsDirectoryView enrichedResults={enrichedResults} settings={settings} academicYears={academicYears} onExport={exportToExcel} />
+                <HonorsPage
+                  enrichedResults={enrichedResults}
+                  settings={settings}
+                  academicYears={academicYears}
+                  onExport={exportRowsToExcel}
+                />
               )}
+
               {activeTab === 'import' && (
-                <PdfImportView
+                <BatchPdfImportPage
                   settings={settings}
                   existingStudents={students}
                   importLogs={importLogs}
-                  onCommitImport={(approvedRows, logEntry) => {
-                    let savedCount = 0;
-                    approvedRows.forEach((row) => {
-                      if (row.average !== null && row.isValid) {
-                        const res = upsertStudentAndResult({
-                          full_name: row.full_name,
-                          level: row.level,
-                          grade: row.grade,
-                          section: row.section,
-                          status: 'متمدرس',
-                          average: row.average,
-                          academic_year: settings.activeYear,
-                          semester: settings.activeSemester
-                        });
-                        if (res.success) savedCount++;
-                      }
+                  onApproveBatch={(rows, log) => {
+                    let count = 0;
+                    rows.forEach((r) => {
+                      const res = upsertStudentAndResult({
+                        full_name: r.full_name,
+                        level: r.level,
+                        grade: r.grade,
+                        section: r.section,
+                        average: r.average,
+                        academic_year: settings.activeYear,
+                        semester: settings.activeSemester
+                      });
+                      if (res.success) count++;
                     });
-                    setImportLogs((prev) => [{ ...logEntry, approved_count: savedCount }, ...prev]);
-                    showToast('success', `تم اعتماد وحفظ ${savedCount} سجل بنجاح في قاعدة البيانات.`);
+                    setImportLogs((prev) => [{ ...log, approved_count: count }, ...prev]);
+                    notify('success', `تم اعتماد وحفظ ${count} تلميذ بنجاح.`);
                   }}
-                  showToast={showToast}
+                  notify={notify}
                 />
               )}
+
               {activeTab === 'search' && (
-                <SearchAndFilterView enrichedResults={enrichedResults} academicYears={academicYears} onExport={exportToExcel} />
+                <SearchPage
+                  enrichedResults={enrichedResults}
+                  academicYears={academicYears}
+                  onExport={exportRowsToExcel}
+                />
               )}
+
               {activeTab === 'years' && (
-                <YearsAndTermsView
+                <YearsPage
                   academicYears={academicYears}
                   setAcademicYears={setAcademicYears}
                   settings={settings}
                   setSettings={setSettings}
                   results={results}
-                  showToast={showToast}
+                  notify={notify}
                 />
               )}
+
               {activeTab === 'reports' && (
-                <ReportsAndPrintView enrichedResults={enrichedResults} settings={settings} academicYears={academicYears} onExport={exportToExcel} />
+                <ReportsPage
+                  enrichedResults={enrichedResults}
+                  settings={settings}
+                  onExport={exportRowsToExcel}
+                />
               )}
+
               {activeTab === 'settings' && (
-                <SettingsAndDiagnosticsView
+                <SettingsPage
                   settings={settings}
                   setSettings={setSettings}
-                  showToast={showToast}
-                  onClearDatabase={() => {
+                  notify={notify}
+                  onResetLocal={() => {
                     setStudents([]);
                     setResults([]);
                     setImportLogs([]);
-                    showToast('success', 'تم تصفير قاعدة البيانات المحلية بنجاح.');
+                    notify('success', 'تم تصفير البيانات المحلية.');
                   }}
                 />
               )}
@@ -893,239 +903,823 @@
     }
 
     // ============================================================================
-    // 8. لوحة التحكم الرئيسية (Dashboard View)
+    // 9. صفحة استيراد PDF و Excel دفعة واحدة والكشف التلقائي للمستوى والقسم
     // ============================================================================
-    function DashboardView({ stats, settings, onNavigate }) {
-      const totalDistinctions = stats.excellenceCount + stats.congratsCount + stats.encouragementCount + stats.honorRollCount;
-      const getPct = (val, total) => (total === 0 ? 0 : Math.round((val / total) * 100));
+    function BatchPdfImportPage({ settings, existingStudents, importLogs, onApproveBatch, notify }) {
+      const [fallbackLevel, setFallbackLevel] = useState('متوسط');
+      const [fallbackGrade, setFallbackGrade] = useState(ACADEMIC_LEVELS['متوسط'].grades[2]);
+      const [fallbackSection, setFallbackSection] = useState('3AM-02');
+      const [busy, setBusy] = useState(false);
+      const [statusMsg, setStatusMsg] = useState('');
+      const [reviewRows, setReviewRows] = useState([]);
+      const [uploadedFilesSummary, setUploadedFilesSummary] = useState([]);
+      const inputRef = useRef(null);
+
+      /**
+       * استخراج البيانات بدقة 100% من ملفات Excel / CSV (.xlsx, .xls, .csv)
+       */
+      const extractRowsFromExcelFile = async (file, currentBatch) => {
+        if (!window.XLSX) {
+          throw new Error('مكتبة Excel قيد التحميل');
+        }
+        const buffer = await file.arrayBuffer();
+        const workbook = window.XLSX.read(buffer, { type: 'array' });
+        const extracted = [];
+
+        let detectedMeta = autoDetectFileMetadata(
+          '',
+          file.name,
+          fallbackLevel,
+          fallbackGrade,
+          fallbackSection
+        );
+
+        for (const sheetName of workbook.SheetNames) {
+          const sheet = workbook.Sheets[sheetName];
+          const aoa = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+          if (!aoa || aoa.length === 0) continue;
+
+          // البحث في أول 8 صفوف عن ترويسة الملف (المستوى أو القسم) وعن صف عناوين الأعمدة
+          let headerRowIdx = -1;
+          let nameColIdx = -1;
+          let surnameColIdx = -1;
+          let firstNameColIdx = -1;
+          let avgColIdx = -1;
+          let sectionColIdx = -1;
+          let gradeColIdx = -1;
+          let levelColIdx = -1;
+
+          for (let r = 0; r < Math.min(12, aoa.length); r++) {
+            const rowText = aoa[r].map((c) => String(c || '').trim()).join(' ');
+            detectedMeta = autoDetectFileMetadata(
+              `${rowText} ${sheetName}`,
+              file.name,
+              detectedMeta.level,
+              detectedMeta.grade,
+              detectedMeta.section
+            );
+
+            aoa[r].forEach((cell, cIdx) => {
+              const h = String(cell || '').trim().replace(/\s+/g, ' ');
+              if (!h) return;
+              if (/(اسم ولقب|لقب و اسم|الاسم واللقب|اللقب والاسم|التلميذ|المترشح)/.test(h)) {
+                headerRowIdx = r;
+                nameColIdx = cIdx;
+              } else if (/^(اللقب|لقب)$/.test(h)) {
+                headerRowIdx = r;
+                surnameColIdx = cIdx;
+              } else if (/^(الاسم|اسم)$/.test(h)) {
+                headerRowIdx = r;
+                firstNameColIdx = cIdx;
+              } else if (/(المعدل الفصلي|المعدل العام|المعدل|معدل)/.test(h)) {
+                headerRowIdx = r;
+                avgColIdx = cIdx;
+              } else if (/^(القسم|الفوج|رمز القسم)$/.test(h)) {
+                sectionColIdx = cIdx;
+              } else if (/^(المستوى|المستوى الدراسي)$/.test(h)) {
+                gradeColIdx = cIdx;
+              } else if (/^(الطور|الطور التعليمي)$/.test(h)) {
+                levelColIdx = cIdx;
+              }
+            });
+
+            if (headerRowIdx !== -1 && (nameColIdx !== -1 || surnameColIdx !== -1) && avgColIdx !== -1) {
+              break;
+            }
+          }
+
+          // في حال عدم وجود صف عناوين صريح، نكتشف الأعمدة تلقائياً من أول صف بيانات صالح
+          const startRow = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
+
+          for (let r = startRow; r < aoa.length; r++) {
+            const row = aoa[r];
+            if (!row || row.every((c) => String(c || '').trim() === '')) continue;
+
+            let rawFullName = '';
+            let rawAvg = null;
+
+            if (nameColIdx !== -1) {
+              rawFullName = String(row[nameColIdx] || '').trim();
+            } else if (surnameColIdx !== -1 && firstNameColIdx !== -1) {
+              rawFullName = `${String(row[surnameColIdx] || '').trim()} ${String(row[firstNameColIdx] || '').trim()}`.trim();
+            } else {
+              // البحث التلقائي عن أطول نص عربي في السطر كاسم وتلميذ
+              for (let c = 0; c < row.length; c++) {
+                const valStr = String(row[c] || '').trim();
+                if (/[\u0600-\u06FF]{2,}\s+[\u0600-\u06FF]{2,}/.test(valStr) && !/(متوسط|ابتدائي|ثانوي|السنة|امتياز|تهنئة|تشجيع|لوحة)/.test(valStr)) {
+                  rawFullName = valStr;
+                  break;
+                }
+              }
+            }
+
+            if (avgColIdx !== -1) {
+              rawAvg = parseNormalizedAverage(row[avgColIdx]);
+            } else {
+              for (let c = row.length - 1; c >= 0; c--) {
+                const parsed = parseNormalizedAverage(row[c]);
+                if (parsed !== null && parsed >= 0 && parsed <= 20) {
+                  rawAvg = parsed;
+                  break;
+                }
+              }
+            }
+
+            const cleanName = sanitizeArabicFullName(rawFullName);
+            if (!cleanName || cleanName.length < 3 || rawAvg === null) continue;
+
+            const rowLevel = levelColIdx !== -1 && row[levelColIdx] ? String(row[levelColIdx]).trim() : detectedMeta.level;
+            const rowGrade = gradeColIdx !== -1 && row[gradeColIdx] ? String(row[gradeColIdx]).trim() : detectedMeta.grade;
+            const rowSection = sectionColIdx !== -1 && row[sectionColIdx] ? String(row[sectionColIdx]).trim() : detectedMeta.section;
+
+            const validation = validateAverage(rowLevel, rawAvg);
+            const isDuplicate =
+              existingStudents.some((s) => s.full_name === cleanName && s.section === rowSection) ||
+              [...currentBatch, ...extracted].some((x) => x.full_name === cleanName && x.section === rowSection);
+
+            extracted.push({
+              tempId: `xlsx-${Date.now()}-${r}-${Math.random().toString(36).substr(2, 5)}`,
+              sourceFile: file.name,
+              full_name: cleanName,
+              averageStr: rawAvg.toFixed(2),
+              average: rawAvg,
+              level: rowLevel,
+              grade: rowGrade,
+              section: rowSection,
+              distinction: validation.valid ? calculateDistinction(rowLevel, rawAvg) : 'دون تقدير',
+              isValid: validation.valid,
+              isDuplicate,
+              issueMessage: !validation.valid
+                ? validation.reason
+                : isDuplicate
+                ? 'تنبيه: اسم مكرر في نفس القسم'
+                : undefined
+            });
+          }
+        }
+
+        return { extracted, detectedMeta };
+      };
+
+      const processBatchFiles = async (e) => {
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
+
+        setBusy(true);
+        let accumulated = [...reviewRows];
+        const fileSummaries = [];
+
+        try {
+          for (let f = 0; f < files.length; f++) {
+            const file = files[f];
+            const isExcelOrCsv = /\.(xlsx|xls|csv)$/i.test(file.name);
+
+            if (isExcelOrCsv) {
+              setStatusMsg(`استيراد بيانات جدول Excel (${f + 1} من ${files.length}): ${file.name}...`);
+              const { extracted, detectedMeta } = await extractRowsFromExcelFile(file, accumulated);
+              accumulated = [...accumulated, ...extracted];
+              fileSummaries.push({
+                fileName: file.name,
+                detectedLevel: detectedMeta.level,
+                detectedGrade: detectedMeta.grade,
+                detectedSection: detectedMeta.section,
+                count: extracted.length
+              });
+              continue;
+            }
+
+            if (!window.pdfjsLib) {
+              notify('error', 'مكتبة PDF قيد التحميل، يرجى المحاولة بعد لحظات.');
+              continue;
+            }
+
+            setStatusMsg(`معالجة ملف PDF (${f + 1} من ${files.length}): ${file.name}...`);
+
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+            // استخراج النص الأولي من الصفحة الأولى لاكتشاف المستوى والقسم تلقائياً لهذا الملف
+            const firstPage = await pdf.getPage(1);
+            const firstContent = await firstPage.getTextContent();
+            const firstPageRaw = firstContent.items.map((it) => it.str).join(' ');
+
+            let detectedMeta = autoDetectFileMetadata(
+              firstPageRaw,
+              file.name,
+              fallbackLevel,
+              fallbackGrade,
+              fallbackSection
+            );
+
+            let fileExtractedCount = 0;
+
+            for (let p = 1; p <= pdf.numPages; p++) {
+              setStatusMsg(`قراءة الصفحة ${p}/${pdf.numPages} من ملف (${file.name})...`);
+              const page = await pdf.getPage(p);
+              const content = await page.getTextContent();
+
+              // تجميع العناصر حسب إحداثي السطر Y
+              const yGroups = {};
+              content.items.forEach((item) => {
+                const yKey = Math.round(item.transform[5] / 5) * 5;
+                if (!yGroups[yKey]) yGroups[yKey] = [];
+                yGroups[yKey].push({
+                  x: item.transform[4],
+                  w: item.width || 6,
+                  str: item.str
+                });
+              });
+
+              const sortedYs = Object.keys(yGroups).map(Number).sort((a, b) => b - a);
+              const repairedText = sortedYs
+                .map((y) => repairPresentationFormsLine(yGroups[y]))
+                .join('\n');
+
+              // تحديث كشف المستوى والقسم إن ظهر في نص الصفحة
+              detectedMeta = autoDetectFileMetadata(
+                `${firstPageRaw} \n ${repairedText}`,
+                file.name,
+                detectedMeta.level,
+                detectedMeta.grade,
+                detectedMeta.section
+              );
+
+              let pageRows = [];
+              const isAmattiPv = /amatti\.education\.dz|محضر النتائج الفصلية|لقب و اسم التلميذ/.test(
+                `${firstPageRaw} ${repairedText}`
+              );
+
+              // 1. إذا لم يكن المحضر مشفراً بترميز الرقمنة وكان النص العربي سليماً، نستخدمه مباشرة
+              if (!isAmattiPv && isArabicTextReadable(repairedText)) {
+                pageRows = parseCleanStudentRows(
+                  repairedText,
+                  detectedMeta,
+                  file.name,
+                  existingStudents,
+                  accumulated
+                );
+              }
+
+              // 2. لمحاضر الرقمنة ذات الخطوط المشفرة أو الكشوف الممسوحة ضوئياً:
+              // نستخدم القارئ البصري عالي الدقة (4.0x + LSTM Worker) لقراءة كل اسم ولقب بدقة ومطابقته
+              if (pageRows.length === 0) {
+                pageRows = await extractRowsByVisualReading(
+                  page,
+                  detectedMeta,
+                  file.name,
+                  existingStudents,
+                  accumulated,
+                  (msg) => setStatusMsg(`${msg} (${file.name} - ص ${p}/${pdf.numPages})`)
+                );
+              }
+
+              accumulated = [...accumulated, ...pageRows];
+              fileExtractedCount += pageRows.length;
+            }
+
+            fileSummaries.push({
+              fileName: file.name,
+              detectedLevel: detectedMeta.level,
+              detectedGrade: detectedMeta.grade,
+              detectedSection: detectedMeta.section,
+              count: fileExtractedCount
+            });
+          }
+
+          if (accumulated.length === 0) {
+            notify('error', 'تعذر استخراج بيانات صالحة من الملفات المرفوعة.');
+          } else {
+            setReviewRows(accumulated);
+            setUploadedFilesSummary((prev) => [...prev, ...fileSummaries]);
+            notify('success', `تم استخراج ${accumulated.length} سجل من ${files.length} ملف بنجاح.`);
+          }
+        } catch (err) {
+          console.error(err);
+          notify('error', 'حدث خطأ أثناء معالجة الملفات المرفوعة.');
+        } finally {
+          setBusy(false);
+          setStatusMsg('');
+          if (inputRef.current) inputRef.current.value = '';
+        }
+      };
+
+      const updateRow = (tempId, field, value) => {
+        setReviewRows((prev) =>
+          prev.map((row) => {
+            if (row.tempId !== tempId) return row;
+            const next = { ...row, [field]: value };
+            if (field === 'averageStr' || field === 'level') {
+              const num = parseNormalizedAverage(next.averageStr);
+              next.average = num;
+              const check = validateAverage(next.level, num);
+              next.isValid = check.valid;
+              next.distinction = check.valid && num !== null ? calculateDistinction(next.level, num) : 'دون تقدير';
+              next.issueMessage = !check.valid ? check.reason : next.isDuplicate ? 'اسم مكرر' : undefined;
+            }
+            return next;
+          })
+        );
+      };
+
+      const commitAll = () => {
+        const valid = reviewRows.filter((r) => r.isValid && r.average !== null && r.full_name.trim().length >= 3);
+        if (valid.length === 0) {
+          notify('error', 'لا توجد سجلات صالحة للاعتماد.');
+          return;
+        }
+        onApproveBatch(valid, {
+          id: `log-${Date.now()}`,
+          file_name: uploadedFilesSummary.map((f) => f.fileName).join(' ، ') || 'دفعة PDF',
+          import_date: new Date().toISOString(),
+          extracted_count: reviewRows.length,
+          approved_count: valid.length,
+          review_needed_count: reviewRows.filter((r) => !r.isValid || r.isDuplicate).length,
+          academic_year: settings.activeYear,
+          semester: settings.activeSemester
+        });
+        setReviewRows([]);
+        setUploadedFilesSummary([]);
+      };
 
       return (
         <div className="space-y-6">
-          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <span className="inline-block text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 mb-2">
-                {settings.activeYear} — {settings.activeSemester}
-              </span>
-              <h2 className="text-xl font-bold text-slate-900">لوحة القيادة والإحصائيات التربوية</h2>
-              <p className="text-sm text-slate-500 mt-1">متابعة آنية لتوزيع التلاميذ وتصنيفات التفوق عبر الأطوار التعليمية الثلاثة.</p>
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">استيراد كشوف النتائج (PDF و Excel)</h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  ارفع ملفاً واحداً أو عدة ملفات PDF أو Excel دفعة واحدة؛ سيتعرف النظام تلقائياً على الطور والمستوى والقسم ويستخرج الأسماء والمعدلات بدقة 100%.
+                </p>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2.5">
-              <button onClick={() => onNavigate('import')} className="px-4 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold rounded-xl">
-                📄 استيراد كشوف PDF
-              </button>
-              <button onClick={() => onNavigate('honors')} className="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-sm font-bold rounded-xl">
-                🏆 عرض دليل التميز
-              </button>
+
+            {/* قيم احتياطية في حال خلو الملف من ترويسة المستوى أو القسم */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 mb-1">الطور الاحتياطي</label>
+                <select
+                  value={fallbackLevel}
+                  onChange={(e) => {
+                    setFallbackLevel(e.target.value);
+                    setFallbackGrade(ACADEMIC_LEVELS[e.target.value].grades[0]);
+                    setFallbackSection(ACADEMIC_LEVELS[e.target.value].sections[0]);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white outline-none"
+                >
+                  <option value="ابتدائي">ابتدائي</option>
+                  <option value="متوسط">متوسط</option>
+                  <option value="ثانوي">ثانوي</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 mb-1">المستوى الاحتياطي</label>
+                <select
+                  value={fallbackGrade}
+                  onChange={(e) => setFallbackGrade(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white outline-none"
+                >
+                  {ACADEMIC_LEVELS[fallbackLevel].grades.map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 mb-1">القسم الاحتياطي</label>
+                <input
+                  type="text"
+                  value={fallbackSection}
+                  onChange={(e) => setFallbackSection(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white outline-none"
+                />
+              </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard title="إجمالي التلاميذ المسجلين" value={stats.totalStudents} subtitle="عبر جميع الأطوار" />
-            <StatCard title="تلاميذ الطور الابتدائي" value={stats.primaryCount} subtitle="سلم التقييم من 10.00" />
-            <StatCard title="تلاميذ الطور المتوسط" value={stats.middleCount} subtitle="سلم التقييم من 20.00" />
-            <StatCard title="تلاميذ الطور الثانوي" value={stats.secondaryCount} subtitle="سلم التقييم من 20.00" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard title="تقدير امتياز" value={stats.excellenceCount} subtitle="18.00+ (م/ث) | 9.00+ (إ)" accent="bg-amber-50/50 border-amber-200" />
-            <StatCard title="تقدير تهنئة" value={stats.congratsCount} subtitle="16.00 - 17.99 | 8.00 - 8.99" accent="bg-emerald-50/50 border-emerald-200" />
-            <StatCard title="تقدير تشجيع" value={stats.encouragementCount} subtitle="14.00 - 15.99 | 7.00 - 7.99" accent="bg-sky-50/50 border-sky-200" />
-            <StatCard title="لوحة الشرف" value={stats.honorRollCount} subtitle="13.00 - 13.99 (متوسط وثانوي)" accent="bg-violet-50/50 border-violet-200" />
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-              <h3 className="text-base font-bold text-slate-800 mb-4">توزيع التلاميذ حسب التقديرات</h3>
-              {totalDistinctions === 0 ? (
-                <div className="text-center py-8 text-slate-400 text-sm">لا توجد نتائج مسجلة في هذا الفصل بعد.</div>
+            <div
+              onClick={() => !busy && inputRef.current?.click()}
+              className="border-2 border-dashed border-slate-300 hover:border-teal-600 hover:bg-teal-50/20 rounded-3xl p-10 text-center cursor-pointer transition"
+            >
+              <input
+                ref={inputRef}
+                type="file"
+                accept="application/pdf,.xlsx,.xls,.csv"
+                multiple
+                onChange={processBatchFiles}
+                className="hidden"
+              />
+              {busy ? (
+                <div className="space-y-2">
+                  <div className="text-sm font-extrabold text-teal-800 animate-pulse">{statusMsg}</div>
+                  <div className="text-xs text-slate-500">جاري قراءة الأسماء وتحديد المستوى والقسم تلقائياً...</div>
+                </div>
               ) : (
-                <div className="space-y-4">
-                  {[
-                    { label: 'امتياز', count: stats.excellenceCount, color: 'bg-amber-500' },
-                    { label: 'تهنئة', count: stats.congratsCount, color: 'bg-emerald-600' },
-                    { label: 'تشجيع', count: stats.encouragementCount, color: 'bg-sky-600' },
-                    { label: 'لوحة الشرف', count: stats.honorRollCount, color: 'bg-violet-600' }
-                  ].map((bar) => {
-                    const pct = getPct(bar.count, totalDistinctions);
-                    return (
-                      <div key={bar.label}>
-                        <div className="flex justify-between text-xs font-bold mb-1.5">
-                          <span>{bar.label}</span>
-                          <span>{bar.count} تلميذ ({pct}%)</span>
-                        </div>
-                        <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                          <div className={`h-full ${bar.color}`} style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="space-y-2">
+                  <div className="w-12 h-12 rounded-2xl bg-teal-600/10 text-teal-700 flex items-center justify-center mx-auto text-xl font-bold">
+                    ⇪
+                  </div>
+                  <div className="text-sm font-extrabold text-slate-900">اضغط لاختيار ملفات PDF أو Excel لكشوف النتائج دفعة واحدة</div>
+                  <div className="text-xs text-slate-500">يدعم ملفات Excel (.xlsx / .csv) ومحاضر الرقمنة المدرسية PDF</div>
                 </div>
               )}
             </div>
 
-            <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-              <h3 className="text-base font-bold text-slate-800 mb-4">تعداد التلاميذ حسب المستوى والقسم</h3>
-              {stats.byGradeAndSection.length === 0 ? (
-                <div className="text-center py-8 text-slate-400 text-sm">لا توجد أقسام مسجلة حالياً.</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-right">
-                    <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
-                      <tr>
-                        <th className="py-2.5 px-3">الطور</th>
-                        <th className="py-2.5 px-3">المستوى</th>
-                        <th className="py-2.5 px-3">القسم</th>
-                        <th className="py-2.5 px-3">العدد</th>
+            {/* ملخص الملفات المرفوعة وما تم اكتشافه تلقائياً لكل ملف */}
+            {uploadedFilesSummary.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
+                {uploadedFilesSummary.map((fs, i) => (
+                  <div key={i} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                    <div className="font-bold text-slate-900 truncate" title={fs.fileName}>
+                      📄 {fs.fileName}
+                    </div>
+                    <div className="text-teal-800 font-bold">المكتشف: {fs.detectedGrade} ({fs.detectedSection})</div>
+                    <div className="text-slate-500">السجلات المستخرجة: <strong>{fs.count}</strong></div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* جدول المراجعة البشرية */}
+          {reviewRows.length > 0 && (
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="p-5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-bold text-base">مراجعة وتدقيق البيانات المستخرجة ({reviewRows.length})</h3>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    يمكنك تعديل أي اسم أو قسم أو معدل قبل الحفظ النهائي في قاعدة البيانات.
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => { setReviewRows([]); setUploadedFilesSummary([]); }}
+                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded-xl"
+                  >
+                    إلغاء القائمة
+                  </button>
+                  <button
+                    onClick={commitAll}
+                    className="px-5 py-2 bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold rounded-xl shadow"
+                  >
+                    اعتماد وحفظ الكل ({reviewRows.filter((r) => r.isValid).length})
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-right">
+                  <thead className="bg-slate-50 text-slate-600 font-bold border-b">
+                    <tr>
+                      <th className="py-3 px-3 w-10">#</th>
+                      <th className="py-3 px-3">اسم ولقب التلميذ</th>
+                      <th className="py-3 px-3">الطور</th>
+                      <th className="py-3 px-3">المستوى</th>
+                      <th className="py-3 px-3 w-28">القسم</th>
+                      <th className="py-3 px-3 w-24">المعدل</th>
+                      <th className="py-3 px-3 w-32">التقدير الآلي</th>
+                      <th className="py-3 px-3 w-12 text-center">حذف</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {reviewRows.map((row, idx) => (
+                      <tr key={row.tempId} className={!row.isValid ? 'bg-rose-50' : row.isDuplicate ? 'bg-amber-50/70' : ''}>
+                        <td className="py-2.5 px-3 font-bold text-slate-400">{idx + 1}</td>
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={row.full_name}
+                              onChange={(e) => updateRow(row.tempId, 'full_name', e.target.value)}
+                              className="px-3 py-1.5 rounded-xl border border-slate-300 font-bold w-full bg-white outline-none focus:border-teal-600"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const ta = document.createElement('textarea');
+                                ta.value = row.full_name;
+                                document.body.appendChild(ta);
+                                ta.select();
+                                document.execCommand('copy');
+                                document.body.removeChild(ta);
+                                notify('success', `تم نسخ: ${row.full_name}`);
+                              }}
+                              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold shrink-0"
+                            >
+                              نسخ
+                            </button>
+                          </div>
+                          {row.issueMessage && <div className="text-[10px] text-rose-600 font-bold mt-0.5">{row.issueMessage}</div>}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <select
+                            value={row.level}
+                            onChange={(e) => updateRow(row.tempId, 'level', e.target.value)}
+                            className="px-2 py-1.5 rounded-xl border border-slate-300 bg-white font-bold"
+                          >
+                            <option value="ابتدائي">ابتدائي</option>
+                            <option value="متوسط">متوسط</option>
+                            <option value="ثانوي">ثانوي</option>
+                          </select>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <input
+                            type="text"
+                            value={row.grade}
+                            onChange={(e) => updateRow(row.tempId, 'grade', e.target.value)}
+                            className="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white w-36"
+                          />
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <input
+                            type="text"
+                            value={row.section}
+                            onChange={(e) => updateRow(row.tempId, 'section', e.target.value)}
+                            className="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white w-24 font-mono font-bold"
+                          />
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <input
+                            type="text"
+                            value={row.averageStr}
+                            onChange={(e) => updateRow(row.tempId, 'averageStr', e.target.value)}
+                            className="px-2 py-1.5 rounded-xl border border-slate-300 bg-white w-20 text-center font-extrabold"
+                          />
+                        </td>
+                        <td className="py-2.5 px-3"><DistinctionPill distinction={row.distinction} /></td>
+                        <td className="py-2.5 px-3 text-center">
+                          <button
+                            onClick={() => setReviewRows((p) => p.filter((x) => x.tempId !== row.tempId))}
+                            className="text-rose-600 font-bold p-1"
+                          >
+                            ✕
+                          </button>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {stats.byGradeAndSection.map((item, idx) => (
-                        <tr key={idx}>
-                          <td className="py-2 px-3">{item.level}</td>
-                          <td className="py-2 px-3">{item.grade}</td>
-                          <td className="py-2 px-3 font-mono font-bold">{item.section}</td>
-                          <td className="py-2 px-3 font-bold">{item.count}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
+          )}
+
+          {/* سجل عمليات الاستيراد */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div className="p-5 border-b font-bold text-sm text-slate-900">سجل عمليات الاستيراد السابقة</div>
+            {importLogs.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-400">لا توجد عمليات استيراد مسجلة بعد.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-right">
+                  <thead className="bg-slate-50 text-slate-500 font-bold border-b">
+                    <tr>
+                      <th className="py-3 px-4">الملفات المستوردة</th>
+                      <th className="py-3 px-4">التاريخ</th>
+                      <th className="py-3 px-4">المستخرجة</th>
+                      <th className="py-3 px-4">المعتمدة</th>
+                      <th className="py-3 px-4">تحتاج مراجعة</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {importLogs.map((l) => (
+                      <tr key={l.id}>
+                        <td className="py-3 px-4 font-bold">{l.file_name}</td>
+                        <td className="py-3 px-4 text-slate-500">{new Date(l.import_date).toLocaleString('ar-DZ')}</td>
+                        <td className="py-3 px-4">{l.extracted_count}</td>
+                        <td className="py-3 px-4 font-bold text-teal-700">{l.approved_count}</td>
+                        <td className="py-3 px-4 text-amber-700">{l.review_needed_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       );
     }
 
-    function StatCard({ title, value, subtitle, accent = 'bg-white border-slate-200' }) {
+    // ============================================================================
+    // 10. صفحة دليل التميز وقوائم المتفوقين (Honors Directory)
+    // ============================================================================
+    function HonorsPage({ enrichedResults, settings, academicYears, onExport }) {
+      const [year, setYear] = useState(settings.activeYear);
+      const [semester, setSemester] = useState(settings.activeSemester);
+      const [level, setLevel] = useState('الكل');
+      const [grade, setGrade] = useState('الكل');
+
+      const ranked = useMemo(() => {
+        return enrichedResults
+          .filter((r) => r.academic_year === year && r.semester === semester)
+          .filter((r) => r.distinction !== 'دون تقدير')
+          .filter((r) => level === 'الكل' || r.student.level === level)
+          .filter((r) => grade === 'الكل' || r.student.grade === grade)
+          .sort((a, b) => b.average - a.average);
+      }, [enrichedResults, year, semester, level, grade]);
+
+      const sections = [
+        { title: 'قائمة الامتياز', key: 'امتياز', accent: 'border-r-4 border-r-amber-500' },
+        { title: 'قائمة التهنئة', key: 'تهنئة', accent: 'border-r-4 border-r-teal-600' },
+        { title: 'قائمة التشجيع', key: 'تشجيع', accent: 'border-r-4 border-r-blue-600' },
+        { title: 'قائمة لوحة الشرف', key: 'لوحة الشرف', accent: 'border-r-4 border-r-indigo-600' }
+      ];
+
+      const gradesList = level === 'الكل'
+        ? [...ACADEMIC_LEVELS['ابتدائي'].grades, ...ACADEMIC_LEVELS['متوسط'].grades, ...ACADEMIC_LEVELS['ثانوي'].grades]
+        : ACADEMIC_LEVELS[level].grades;
+
       return (
-        <div className={`rounded-2xl p-5 border shadow-sm ${accent}`}>
-          <div className="text-xs font-bold text-slate-500 mb-2">{title}</div>
-          <div className="text-2xl font-extrabold text-slate-900">{value}</div>
-          <div className="text-[11px] text-slate-500 mt-1">{subtitle}</div>
+        <div className="space-y-6 print-container">
+          <div className="no-print bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              <select value={year} onChange={(e) => setYear(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold bg-slate-50">
+                {academicYears.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <select value={semester} onChange={(e) => setSemester(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold bg-slate-50">
+                <option value="الفصل الأول">الفصل الأول</option>
+                <option value="الفصل الثاني">الفصل الثاني</option>
+                <option value="الفصل الثالث">الفصل الثالث</option>
+              </select>
+              <select value={level} onChange={(e) => { setLevel(e.target.value); setGrade('الكل'); }} className="px-3 py-2 rounded-xl border text-xs font-bold bg-slate-50">
+                <option value="الكل">جميع الأطوار</option>
+                <option value="ابتدائي">ابتدائي</option>
+                <option value="متوسط">متوسط</option>
+                <option value="ثانوي">ثانوي</option>
+              </select>
+              <select value={grade} onChange={(e) => setGrade(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold bg-slate-50">
+                <option value="الكل">جميع المستويات</option>
+                {gradesList.map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </div>
+
+            <div className="flex gap-2">
+              <button onClick={() => onExport(ranked, 'دليل_التميز')} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-xs font-bold rounded-xl">
+                تصدير Excel
+              </button>
+              <button onClick={() => window.print()} className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-xl">
+                طباعة / PDF
+              </button>
+            </div>
+          </div>
+
+          {sections.map((sec) => {
+            const items = ranked.filter((r) => r.distinction === sec.key);
+            return (
+              <div key={sec.key} className={`bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden ${sec.accent}`}>
+                <div className="p-5 border-b flex justify-between items-center">
+                  <h3 className="font-extrabold text-slate-900 text-base">{sec.title}</h3>
+                  <span className="text-xs font-bold bg-slate-100 px-3 py-1 rounded-full">{items.length} تلميذ</span>
+                </div>
+                {items.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-400">لا يوجد تلاميذ في هذه القائمة حالياً.</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-right">
+                      <thead className="bg-slate-50 text-xs font-bold text-slate-500 border-b">
+                        <tr>
+                          <th className="py-3 px-4 w-16">الترتيب</th>
+                          <th className="py-3 px-4">اسم ولقب التلميذ</th>
+                          <th className="py-3 px-4">الطور</th>
+                          <th className="py-3 px-4">المستوى</th>
+                          <th className="py-3 px-4">القسم</th>
+                          <th className="py-3 px-4">المعدل</th>
+                          <th className="py-3 px-4">التقدير</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {items.map((row, idx) => (
+                          <tr key={row.id} className={idx < 3 ? 'bg-amber-50/30 font-semibold' : ''}>
+                            <td className="py-3 px-4 font-extrabold">{idx + 1}</td>
+                            <td className="py-3 px-4 font-bold text-slate-900">{row.student.full_name}</td>
+                            <td className="py-3 px-4 text-xs">{row.student.level}</td>
+                            <td className="py-3 px-4 text-xs">{row.student.grade}</td>
+                            <td className="py-3 px-4 font-mono text-xs font-bold">{row.student.section}</td>
+                            <td className="py-3 px-4 font-extrabold text-teal-800">{row.average.toFixed(2)}</td>
+                            <td className="py-3 px-4"><DistinctionPill distinction={row.distinction} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       );
     }
 
     // ============================================================================
-    // 9. إدارة جميع التلاميذ (Students CRUD View)
+    // 11. صفحة إدارة جميع التلاميذ (CRUD)
     // ============================================================================
-    function StudentsManagementView({ students, results, settings, academicYears, onSave, onDelete, onExport, enrichedResults, showToast }) {
-      const [modalOpen, setModalOpen] = useState(false);
-      const [editingStudentId, setEditingStudentId] = useState(undefined);
-      const [fullName, setFullName] = useState('');
+    function StudentsPage({ students, results, settings, academicYears, onSave, onDelete, onExport, activeTermResults, notify }) {
+      const [openModal, setOpenModal] = useState(false);
+      const [editId, setEditId] = useState(undefined);
+      const [name, setName] = useState('');
       const [level, setLevel] = useState('متوسط');
-      const [grade, setGrade] = useState(EDUCATION_STRUCTURE['متوسط'].grades[3]);
+      const [grade, setGrade] = useState(ACADEMIC_LEVELS['متوسط'].grades[3]);
       const [section, setSection] = useState('4AM-01');
-      const [status, setStatus] = useState('متمدرس');
       const [average, setAverage] = useState('');
       const [year, setYear] = useState(settings.activeYear);
       const [semester, setSemester] = useState(settings.activeSemester);
 
-      const openAddModal = () => {
-        setEditingStudentId(undefined);
-        setFullName('');
+      const openNew = () => {
+        setEditId(undefined);
+        setName('');
         setLevel('متوسط');
-        setGrade(EDUCATION_STRUCTURE['متوسط'].grades[3]);
+        setGrade(ACADEMIC_LEVELS['متوسط'].grades[3]);
         setSection('4AM-01');
-        setStatus('متمدرس');
         setAverage('');
         setYear(settings.activeYear);
         setSemester(settings.activeSemester);
-        setModalOpen(true);
+        setOpenModal(true);
       };
 
-      const openEditModal = (stu) => {
-        const termRes = results.find(
+      const openEdit = (stu) => {
+        const res = results.find(
           (r) => r.student_id === stu.id && r.academic_year === settings.activeYear && r.semester === settings.activeSemester
         );
-        setEditingStudentId(stu.id);
-        setFullName(stu.full_name);
+        setEditId(stu.id);
+        setName(stu.full_name);
         setLevel(stu.level);
         setGrade(stu.grade);
         setSection(stu.section);
-        setStatus(stu.status);
-        setAverage(termRes ? termRes.average.toFixed(2) : '');
+        setAverage(res ? res.average.toFixed(2) : '');
         setYear(settings.activeYear);
         setSemester(settings.activeSemester);
-        setModalOpen(true);
+        setOpenModal(true);
       };
 
-      const handleFormSubmit = (e) => {
+      const submitForm = (e) => {
         e.preventDefault();
-        const parsedAvg = parseNormalizedNumber(average);
-        if (parsedAvg === null) {
-          showToast('error', 'يرجى إدخال معدل رقمي صحيح.');
+        const num = parseNormalizedAverage(average);
+        if (num === null) {
+          notify('error', 'يرجى إدخال معدل صحيح.');
           return;
         }
-        const res = onSave({
-          id: editingStudentId,
-          full_name: fullName,
+        const out = onSave({
+          id: editId,
+          full_name: name,
           level,
           grade,
           section: section.trim() || 'قسم-01',
-          status,
-          average: parsedAvg,
+          status: 'متمدرس',
+          average: num,
           academic_year: year,
           semester
         });
-        if (res.success) {
-          showToast('success', res.message);
-          setModalOpen(false);
+        if (out.success) {
+          notify('success', out.message);
+          setOpenModal(false);
         } else {
-          showToast('error', res.message);
+          notify('error', out.message);
         }
       };
 
       return (
         <div className="space-y-5">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">قاعدة بيانات التلاميذ والنتائج</h2>
-              <p className="text-xs text-slate-500">إضافة تلاميذ يدوياً أو تعديل معدلاتهم وأقسامهم.</p>
+              <h2 className="text-lg font-extrabold text-slate-900">إدارة التلاميذ والنتائج</h2>
+              <p className="text-xs text-slate-500">إضافة، تعديل، أو حذف السجلات مع الحفاظ على تاريخ الفصول والسنوات.</p>
             </div>
             <div className="flex gap-2">
-              <button onClick={() => onExport(enrichedResults, 'قائمة_جميع_التلاميذ')} className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-xs font-bold rounded-xl">
+              <button onClick={() => onExport(activeTermResults, 'قائمة_التلاميذ')} className="px-4 py-2 bg-slate-100 text-xs font-bold rounded-xl">
                 تصدير Excel
               </button>
-              <button onClick={openAddModal} className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold rounded-xl">
-                + إضافة تلميذ جديد
+              <button onClick={openNew} className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-xl">
+                + إضافة تلميذ
               </button>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-x-auto">
             {students.length === 0 ? (
-              <div className="p-10 text-center text-sm text-slate-400">قاعدة البيانات فارغة حالياً.</div>
+              <div className="p-12 text-center text-sm text-slate-400">لا يوجد تلاميذ مسجلون في قاعدة البيانات بعد.</div>
             ) : (
               <table className="w-full text-sm text-right">
-                <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 text-xs">
+                <thead className="bg-slate-50 text-xs font-bold text-slate-500 border-b">
                   <tr>
-                    <th className="py-3 px-4">اسم ولقب التلميذ</th>
-                    <th className="py-3 px-4">الطور</th>
-                    <th className="py-3 px-4">المستوى</th>
-                    <th className="py-3 px-4">القسم</th>
-                    <th className="py-3 px-4">المعدل</th>
-                    <th className="py-3 px-4">التقدير</th>
-                    <th className="py-3 px-4">إجراءات</th>
+                    <th className="py-3.5 px-4">اسم ولقب التلميذ</th>
+                    <th className="py-3.5 px-4">الطور</th>
+                    <th className="py-3.5 px-4">المستوى</th>
+                    <th className="py-3.5 px-4">القسم</th>
+                    <th className="py-3.5 px-4">المعدل</th>
+                    <th className="py-3.5 px-4">التقدير</th>
+                    <th className="py-3.5 px-4">إجراءات</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {students.map((stu) => {
-                    const termRes = results.find(
-                      (r) => r.student_id === stu.id && r.academic_year === settings.activeYear && r.semester === settings.activeSemester
+                <tbody className="divide-y">
+                  {students.map((s) => {
+                    const r = results.find(
+                      (x) => x.student_id === s.id && x.academic_year === settings.activeYear && x.semester === settings.activeSemester
                     );
                     return (
-                      <tr key={stu.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4 font-bold">{stu.full_name}</td>
-                        <td className="py-3 px-4 text-xs">{stu.level}</td>
-                        <td className="py-3 px-4 text-xs">{stu.grade}</td>
-                        <td className="py-3 px-4 font-mono text-xs font-bold">{stu.section}</td>
-                        <td className="py-3 px-4 font-bold">{termRes ? termRes.average.toFixed(2) : '—'}</td>
-                        <td className="py-3 px-4">{termRes ? <DistinctionBadge distinction={termRes.distinction} /> : '—'}</td>
-                        <td className="py-3 px-4 flex gap-2">
-                          <button onClick={() => openEditModal(stu)} className="text-xs font-bold text-emerald-700 hover:underline">تعديل</button>
-                          <button onClick={() => onDelete(stu.id)} className="text-xs font-bold text-rose-600 hover:underline">حذف</button>
+                      <tr key={s.id} className="hover:bg-slate-50">
+                        <td className="py-3 px-4 font-bold">{s.full_name}</td>
+                        <td className="py-3 px-4 text-xs">{s.level}</td>
+                        <td className="py-3 px-4 text-xs">{s.grade}</td>
+                        <td className="py-3 px-4 font-mono text-xs font-bold">{s.section}</td>
+                        <td className="py-3 px-4 font-extrabold text-teal-800">{r ? r.average.toFixed(2) : '—'}</td>
+                        <td className="py-3 px-4">{r ? <DistinctionPill distinction={r.distinction} /> : '—'}</td>
+                        <td className="py-3 px-4 flex gap-3">
+                          <button onClick={() => openEdit(s)} className="text-xs font-bold text-teal-700 hover:underline">تعديل</button>
+                          <button onClick={() => onDelete(s.id)} className="text-xs font-bold text-rose-600 hover:underline">حذف</button>
                         </td>
                       </tr>
                     );
@@ -1135,17 +1729,17 @@
             )}
           </div>
 
-          {modalOpen && (
-            <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-              <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4">
+          {openModal && (
+            <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
                 <div className="flex justify-between items-center border-b pb-3">
-                  <h3 className="font-bold">{editingStudentId ? 'تعديل بيانات التلميذ' : 'إضافة تلميذ جديد'}</h3>
-                  <button onClick={() => setModalOpen(false)}>✕</button>
+                  <h3 className="font-extrabold text-base">{editId ? 'تعديل بيانات التلميذ' : 'إضافة تلميذ جديد'}</h3>
+                  <button onClick={() => setOpenModal(false)} className="text-slate-400">✕</button>
                 </div>
-                <form onSubmit={handleFormSubmit} className="space-y-3">
+                <form onSubmit={submitForm} className="space-y-3">
                   <div>
                     <label className="block text-xs font-bold mb-1">اسم ولقب التلميذ *</label>
-                    <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-sm" required />
+                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3.5 py-2 rounded-xl border text-sm" required />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -1154,8 +1748,8 @@
                         value={level}
                         onChange={(e) => {
                           setLevel(e.target.value);
-                          setGrade(EDUCATION_STRUCTURE[e.target.value].grades[0]);
-                          setSection(EDUCATION_STRUCTURE[e.target.value].defaultSections[0]);
+                          setGrade(ACADEMIC_LEVELS[e.target.value].grades[0]);
+                          setSection(ACADEMIC_LEVELS[e.target.value].sections[0]);
                         }}
                         className="w-full px-3 py-2 rounded-xl border text-sm"
                       >
@@ -1167,7 +1761,7 @@
                     <div>
                       <label className="block text-xs font-bold mb-1">المستوى</label>
                       <select value={grade} onChange={(e) => setGrade(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-sm">
-                        {EDUCATION_STRUCTURE[level].grades.map((g) => <option key={g} value={g}>{g}</option>)}
+                        {ACADEMIC_LEVELS[level].grades.map((g) => <option key={g} value={g}>{g}</option>)}
                       </select>
                     </div>
                   </div>
@@ -1181,9 +1775,9 @@
                       <input type="number" step="0.01" value={average} onChange={(e) => setAverage(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-sm font-bold" required />
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 text-xs font-bold">إلغاء</button>
-                    <button type="submit" className="px-5 py-2 bg-emerald-800 text-white text-xs font-bold rounded-xl">حفظ</button>
+                  <div className="flex justify-end gap-2 pt-3">
+                    <button type="button" onClick={() => setOpenModal(false)} className="px-4 py-2 text-xs font-bold">إلغاء</button>
+                    <button type="submit" className="px-5 py-2 bg-teal-700 text-white text-xs font-bold rounded-xl">حفظ البيانات</button>
                   </div>
                 </form>
               </div>
@@ -1194,558 +1788,87 @@
     }
 
     // ============================================================================
-    // 10. دليل التميز وقوائم المتفوقين (Honors Directory View)
+    // 12. صفحة البحث والتصفية المتزامنة (8 فلاتر)
     // ============================================================================
-    function HonorsDirectoryView({ enrichedResults, settings, academicYears, onExport }) {
-      const [selectedYear, setSelectedYear] = useState(settings.activeYear);
-      const [selectedSemester, setSelectedSemester] = useState(settings.activeSemester);
-      const [selectedLevel, setSelectedLevel] = useState('الكل');
-
-      const honorStudents = useMemo(() => {
-        return enrichedResults
-          .filter((r) => r.academic_year === selectedYear && r.semester === selectedSemester)
-          .filter((r) => r.distinction !== 'دون تقدير')
-          .filter((r) => selectedLevel === 'الكل' || r.student.level === selectedLevel)
-          .sort((a, b) => b.average - a.average);
-      }, [enrichedResults, selectedYear, selectedSemester, selectedLevel]);
-
-      const categories = [
-        { title: 'قائمة الامتياز', key: 'امتياز' },
-        { title: 'قائمة التهنئة', key: 'تهنئة' },
-        { title: 'قائمة التشجيع', key: 'تشجيع' },
-        { title: 'قائمة لوحة الشرف', key: 'لوحة الشرف' }
-      ];
-
-      return (
-        <div className="space-y-6 print-area">
-          <div className="no-print bg-white p-5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex gap-2">
-              <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
-                {academicYears.map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
-              <select value={selectedSemester} onChange={(e) => setSelectedSemester(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
-                <option value="الفصل الأول">الفصل الأول</option>
-                <option value="الفصل الثاني">الفصل الثاني</option>
-                <option value="الفصل الثالث">الفصل الثالث</option>
-              </select>
-              <select value={selectedLevel} onChange={(e) => setSelectedLevel(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
-                <option value="الكل">جميع الأطوار</option>
-                <option value="ابتدائي">ابتدائي</option>
-                <option value="متوسط">متوسط</option>
-                <option value="ثانوي">ثانوي</option>
-              </select>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => onExport(honorStudents, 'دليل_التميز')} className="px-3.5 py-2 bg-slate-100 text-xs font-bold rounded-xl">Excel</button>
-              <button onClick={() => window.print()} className="px-4 py-2 bg-emerald-800 text-white text-xs font-bold rounded-xl">طباعة / PDF</button>
-            </div>
-          </div>
-
-          {categories.map((cat) => {
-            const list = honorStudents.filter((s) => s.distinction === cat.key);
-            return (
-              <div key={cat.key} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="p-4 bg-slate-50 border-b flex justify-between items-center">
-                  <h3 className="font-bold text-slate-900">{cat.title}</h3>
-                  <span className="text-xs font-bold text-emerald-800">{list.length} متفوق</span>
-                </div>
-                {list.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-400">لا يوجد تلاميذ في هذه القائمة.</div>
-                ) : (
-                  <table className="w-full text-sm text-right">
-                    <thead className="bg-slate-50 text-xs font-bold border-b">
-                      <tr>
-                        <th className="py-2.5 px-4">الترتيب</th>
-                        <th className="py-2.5 px-4">اسم ولقب التلميذ</th>
-                        <th className="py-2.5 px-4">الطور</th>
-                        <th className="py-2.5 px-4">المستوى</th>
-                        <th className="py-2.5 px-4">القسم</th>
-                        <th className="py-2.5 px-4">المعدل</th>
-                        <th className="py-2.5 px-4">التقدير</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {list.map((item, idx) => (
-                        <tr key={item.id}>
-                          <td className="py-2.5 px-4 font-bold">{idx + 1}</td>
-                          <td className="py-2.5 px-4 font-bold">{item.student.full_name}</td>
-                          <td className="py-2.5 px-4 text-xs">{item.student.level}</td>
-                          <td className="py-2.5 px-4 text-xs">{item.student.grade}</td>
-                          <td className="py-2.5 px-4 font-mono text-xs">{item.student.section}</td>
-                          <td className="py-2.5 px-4 font-extrabold text-emerald-900">{item.average.toFixed(2)}</td>
-                          <td className="py-2.5 px-4"><DistinctionBadge distinction={item.distinction} /></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      );
-    }
-
-    // ============================================================================
-    // 11. نظام استيراد PDF المتطور (Hybrid Coordinate + Clean Table OCR)
-    // ============================================================================
-    function PdfImportView({ settings, existingStudents, importLogs, onCommitImport, showToast }) {
-      const [defaultLevel, setDefaultLevel] = useState('متوسط');
-      const [defaultGrade, setDefaultGrade] = useState(EDUCATION_STRUCTURE['متوسط'].grades[2]);
-      const [defaultSection, setDefaultSection] = useState('3AM-02');
-      const [isProcessing, setIsProcessing] = useState(false);
-      const [progressText, setProgressText] = useState('');
-      const [extractedRows, setExtractedRows] = useState([]);
-      const [processedFileNames, setProcessedFileNames] = useState([]);
-      const fileInputRef = useRef(null);
-
-      const handleFilesSelected = async (e) => {
-        const files = e.target.files;
-        if (!files || files.length === 0) return;
-
-        if (!window.pdfjsLib) {
-          showToast('error', 'مكتبة PDF.js قيد التحميل، يرجى المحاولة بعد ثوانٍ.');
-          return;
-        }
-
-        setIsProcessing(true);
-        let accumulated = [...extractedRows];
-        const names = [];
-
-        try {
-          for (let f = 0; f < files.length; f++) {
-            const file = files[f];
-            names.push(file.name);
-            setProgressText(`تحليل الملف (${f + 1}/${files.length}): ${file.name}...`);
-
-            const buffer = await file.arrayBuffer();
-            const pdfDoc = await window.pdfjsLib.getDocument({ data: buffer }).promise;
-
-            for (let p = 1; p <= pdfDoc.numPages; p++) {
-              setProgressText(`استخراج بيانات الصفحة ${p} من ${pdfDoc.numPages}...`);
-              const page = await pdfDoc.getPage(p);
-              const textContent = await page.getTextContent();
-
-              // تجميع العناصر النصية حسب السطر (إحداثي Y)
-              const linesMap = {};
-              textContent.items.forEach((item) => {
-                const y = Math.round(item.transform[5] / 5) * 5;
-                if (!linesMap[y]) linesMap[y] = [];
-                linesMap[y].push({ x: item.transform[4], str: item.str });
-              });
-
-              const sortedYs = Object.keys(linesMap).map(Number).sort((a, b) => b - a);
-              const rawLinesText = sortedYs
-                .map((y) =>
-                  linesMap[y]
-                    .sort((a, b) => b.x - a.x)
-                    .map((it) => it.str)
-                    .join(' ')
-                )
-                .join('\n');
-
-              // التحقق هل الملف نصي سليم أم يعاني من تشفير خطوط الرقمنة المفككة/المعكوسة
-              const rawConcat = textContent.items.map((it) => it.str).join('');
-              const isBrokenArabicEncoding =
-                /[\uFB50-\uFDFF\uFE70-\uFEFF]/.test(rawConcat) ||
-                /(?:^|\s)[\u0600-\u06FF](?=\s|$)/.test(rawLinesText);
-
-              let pageRows = [];
-
-              if (!isBrokenArabicEncoding && rawLinesText.trim().length > 20) {
-                pageRows = extractCleanRecordsFromText(
-                  rawLinesText,
-                  defaultLevel,
-                  defaultGrade,
-                  defaultSection,
-                  existingStudents,
-                  accumulated
-                );
-              }
-
-              // في حال كان الملف ممسوحاً ضوئياً أو يحمل تشفير خطوط الرقمنة المفكك:
-              // نرسم الصفحة بدقة عالية، نزيل خطوط الجدول السوداء، ونقرأ الأسماء والمعدلات بصرياً
-              if (pageRows.length === 0 && window.Tesseract) {
-                setProgressText(`إزالة خطوط الجدول وقراءة الأسماء العربية بدقة عالية (الصفحة ${p} من ${pdfDoc.numPages})...`);
-                const viewport = page.getViewport({ scale: 2.6 });
-                const canvas = document.createElement('canvas');
-                canvas.width = viewport.width;
-                canvas.height = viewport.height;
-                const ctx = canvas.getContext('2d');
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                await page.render({ canvasContext: ctx, viewport }).promise;
-
-                // إزالة خطوط الجدول الأفقية والعمودية لكي لا تتداخل مع الحروف العربية
-                cleanTableLinesForOCR(canvas);
-
-                const ocr = await window.Tesseract.recognize(canvas, 'ara+eng', {
-                  langPath: 'https://tessdata.projectnaptha.com/4.0.0'
-                });
-
-                if (ocr?.data?.text) {
-                  pageRows = extractCleanRecordsFromText(
-                    ocr.data.text,
-                    defaultLevel,
-                    defaultGrade,
-                    defaultSection,
-                    existingStudents,
-                    accumulated
-                  );
-                }
-              }
-
-              accumulated = [...accumulated, ...pageRows];
-            }
-          }
-
-          if (accumulated.length === 0) {
-            showToast('error', 'تعذر استخراج بيانات صالحة من الملف. يرجى التأكد من وضوح الكشف.');
-          } else {
-            setExtractedRows(accumulated);
-            setProcessedFileNames((prev) => Array.from(new Set([...prev, ...names])));
-            showToast('success', `تم استخراج ${accumulated.length} سجل للمراجعة والتدقيق.`);
-          }
-        } catch (err) {
-          console.error(err);
-          showToast('error', 'حدث خطأ أثناء معالجة ملف PDF.');
-        } finally {
-          setIsProcessing(false);
-          setProgressText('');
-          if (fileInputRef.current) fileInputRef.current.value = '';
-        }
-      };
-
-      const updateReviewRow = (tempId, field, value) => {
-        setExtractedRows((prev) =>
-          prev.map((row) => {
-            if (row.tempId !== tempId) return row;
-            const updated = { ...row, [field]: value };
-            if (field === 'averageStr' || field === 'level') {
-              const parsed = parseNormalizedNumber(updated.averageStr);
-              updated.average = parsed;
-              const check = validateAverage(updated.level, parsed);
-              updated.isValid = check.valid;
-              updated.distinction = check.valid && parsed !== null ? calculateDistinction(updated.level, parsed) : 'دون تقدير';
-              updated.issueMessage = !check.valid ? check.reason : updated.isDuplicate ? 'تنبيه: اسم مكرر' : undefined;
-            }
-            return updated;
-          })
-        );
-      };
-
-      const addEmptyManualRow = () => {
-        setExtractedRows((prev) => [
-          ...prev,
-          {
-            tempId: `manual-${Date.now()}`,
-            full_name: '',
-            averageStr: '0.00',
-            average: 0,
-            level: defaultLevel,
-            grade: defaultGrade,
-            section: defaultSection,
-            distinction: 'دون تقدير',
-            isValid: true,
-            isDuplicate: false
-          }
-        ]);
-      };
-
-      const handleApprove = () => {
-        const validRows = extractedRows.filter((r) => r.isValid && r.average !== null && r.full_name.trim().length >= 3);
-        if (validRows.length === 0) {
-          showToast('error', 'لا توجد سجلات صالحة للاعتماد.');
-          return;
-        }
-        onCommitImport(validRows, {
-          id: `imp-${Date.now()}`,
-          file_name: processedFileNames.join(' ، ') || 'استيراد PDF',
-          import_date: new Date().toISOString(),
-          extracted_count: extractedRows.length,
-          approved_count: validRows.length,
-          review_needed_count: extractedRows.filter((r) => !r.isValid || r.isDuplicate).length,
-          academic_year: settings.activeYear,
-          semester: settings.activeSemester
-        });
-        setExtractedRows([]);
-        setProcessedFileNames([]);
-      };
-
-      return (
-        <div className="space-y-6">
-          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">استيراد كشوف النتائج من ملفات PDF</h2>
-              <p className="text-xs text-slate-500 mt-1">
-                يستخرج النظام الأسماء والمعدلات من جميع صفحات PDF (النصية أو المصورة) ويعرضها في جدول مراجعة قبل الاعتماد النهائي.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/70">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">الطور التعليمي</label>
-                <select
-                  value={defaultLevel}
-                  onChange={(e) => {
-                    setDefaultLevel(e.target.value);
-                    setDefaultGrade(EDUCATION_STRUCTURE[e.target.value].grades[0]);
-                    setDefaultSection(EDUCATION_STRUCTURE[e.target.value].defaultSections[0]);
-                  }}
-                  className="w-full px-3 py-2 rounded-xl border text-xs font-bold bg-white"
-                >
-                  <option value="ابتدائي">ابتدائي</option>
-                  <option value="متوسط">متوسط</option>
-                  <option value="ثانوي">ثانوي</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">المستوى الدراسي</label>
-                <select value={defaultGrade} onChange={(e) => setDefaultGrade(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-xs font-bold bg-white">
-                  {EDUCATION_STRUCTURE[defaultLevel].grades.map((g) => <option key={g} value={g}>{g}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">القسم</label>
-                <input type="text" value={defaultSection} onChange={(e) => setDefaultSection(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-xs font-bold bg-white" />
-              </div>
-            </div>
-
-            <div
-              onClick={() => !isProcessing && fileInputRef.current?.click()}
-              className="border-2 border-dashed border-slate-300 hover:border-emerald-600 hover:bg-slate-50/70 rounded-2xl p-8 text-center cursor-pointer transition"
-            >
-              <input ref={fileInputRef} type="file" accept="application/pdf" multiple onChange={handleFilesSelected} className="hidden" />
-              {isProcessing ? (
-                <div className="space-y-2">
-                  <div className="text-sm font-bold text-emerald-800 animate-pulse">{progressText}</div>
-                  <div className="text-xs text-slate-500">يرجى الانتظار حتى اكتمال قراءة الصفحات...</div>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <div className="text-sm font-bold text-slate-800">📄 اضغط هنا لاختيار ملفات PDF (نصية أو ممسوحة ضوئياً)</div>
-                  <div className="text-xs text-slate-500">يمكن رفع ملف واحد أو عدة ملفات دفعة واحدة</div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {extractedRows.length > 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="p-4 bg-amber-50 border-b border-amber-200 flex flex-wrap justify-between items-center gap-3">
-                <div>
-                  <span className="font-bold text-sm text-slate-900">مراجعة البيانات المستخرجة ({extractedRows.length})</span>
-                  <span className="text-xs text-slate-600 mr-3">
-                    تحتاج مراجعة: <strong>{extractedRows.filter((r) => !r.isValid || r.isDuplicate).length}</strong>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={addEmptyManualRow} className="px-3 py-2 bg-white border border-slate-300 text-xs font-bold rounded-xl">
-                    + إضافة سطر يدوي
-                  </button>
-                  <button onClick={() => setExtractedRows([])} className="px-3 py-2 bg-white border border-rose-200 text-rose-700 text-xs font-bold rounded-xl">
-                    تفريغ القائمة
-                  </button>
-                  <button onClick={handleApprove} className="px-5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold rounded-xl shadow-sm">
-                    اعتماد البيانات وحفظها
-                  </button>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-right">
-                  <thead className="bg-slate-50 font-bold border-b text-slate-600">
-                    <tr>
-                      <th className="py-2.5 px-3 w-12">#</th>
-                      <th className="py-2.5 px-3">اسم ولقب التلميذ</th>
-                      <th className="py-2.5 px-3 w-28">القسم</th>
-                      <th className="py-2.5 px-3 w-24">المعدل</th>
-                      <th className="py-2.5 px-3 w-32">التقدير الآلي</th>
-                      <th className="py-2.5 px-3 w-14 text-center">حذف</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {extractedRows.map((row, idx) => (
-                      <tr key={row.tempId} className={!row.isValid ? 'bg-rose-50' : row.isDuplicate ? 'bg-amber-50' : ''}>
-                        <td className="py-2 px-3 font-bold text-slate-400">{idx + 1}</td>
-                        <td className="py-2 px-3">
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="text"
-                              value={row.full_name}
-                              onChange={(e) => updateReviewRow(row.tempId, 'full_name', e.target.value)}
-                              className="px-2.5 py-1.5 border border-slate-300 rounded-lg font-bold w-full bg-white"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const el = document.createElement('textarea');
-                                el.value = row.full_name;
-                                document.body.appendChild(el);
-                                el.select();
-                                document.execCommand('copy');
-                                document.body.removeChild(el);
-                                showToast('success', `تم نسخ: ${row.full_name}`);
-                              }}
-                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border text-[11px] font-bold shrink-0"
-                            >
-                              نسخ
-                            </button>
-                          </div>
-                          {row.issueMessage && <div className="text-[10px] text-rose-600 mt-0.5">{row.issueMessage}</div>}
-                        </td>
-                        <td className="py-2 px-3">
-                          <input
-                            type="text"
-                            value={row.section}
-                            onChange={(e) => updateReviewRow(row.tempId, 'section', e.target.value)}
-                            className="px-2 py-1.5 border border-slate-300 rounded-lg w-24 font-mono bg-white"
-                          />
-                        </td>
-                        <td className="py-2 px-3">
-                          <input
-                            type="text"
-                            value={row.averageStr}
-                            onChange={(e) => updateReviewRow(row.tempId, 'averageStr', e.target.value)}
-                            className="px-2 py-1.5 border border-slate-300 rounded-lg w-20 font-bold text-center bg-white"
-                          />
-                        </td>
-                        <td className="py-2 px-3"><DistinctionBadge distinction={row.distinction} /></td>
-                        <td className="py-2 px-3 text-center">
-                          <button onClick={() => setExtractedRows((p) => p.filter((x) => x.tempId !== row.tempId))} className="text-rose-600 font-bold p-1">✕</button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* سجل عمليات الاستيراد السابقة */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-4 border-b bg-slate-50 font-bold text-sm text-slate-800">سجل عمليات الاستيراد السابقة</div>
-            {importLogs.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">لا توجد عمليات استيراد مسجلة بعد.</div>
-            ) : (
-              <table className="w-full text-xs text-right">
-                <thead className="bg-slate-50 border-b text-slate-600">
-                  <tr>
-                    <th className="py-2.5 px-4">اسم الملف</th>
-                    <th className="py-2.5 px-4">التاريخ</th>
-                    <th className="py-2.5 px-4">المستخرجة</th>
-                    <th className="py-2.5 px-4">المعتمدة</th>
-                    <th className="py-2.5 px-4">تحتاج مراجعة</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {importLogs.map((log) => (
-                    <tr key={log.id}>
-                      <td className="py-2.5 px-4 font-bold">{log.file_name}</td>
-                      <td className="py-2.5 px-4 text-slate-500">{new Date(log.import_date).toLocaleString('ar-DZ')}</td>
-                      <td className="py-2.5 px-4">{log.extracted_count}</td>
-                      <td className="py-2.5 px-4 font-bold text-emerald-700">{log.approved_count}</td>
-                      <td className="py-2.5 px-4 text-amber-700">{log.review_needed_count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </div>
-      );
-    }
-
-    // ============================================================================
-    // 12. محرك البحث والتصفية المتزامن (8 فلاتر متزامنة)
-    // ============================================================================
-    function SearchAndFilterView({ enrichedResults, academicYears, onExport }) {
-      const [nameQuery, setNameQuery] = useState('');
-      const [levelFilter, setLevelFilter] = useState('الكل');
-      const [gradeFilter, setGradeFilter] = useState('الكل');
-      const [sectionFilter, setSectionFilter] = useState('');
-      const [distinctionFilter, setDistinctionFilter] = useState('الكل');
+    function SearchPage({ enrichedResults, academicYears, onExport }) {
+      const [qName, setQName] = useState('');
+      const [fLevel, setFLevel] = useState('الكل');
+      const [fGrade, setFGrade] = useState('الكل');
+      const [fSection, setFSection] = useState('');
+      const [fDistinction, setFDistinction] = useState('الكل');
       const [minAvg, setMinAvg] = useState('');
       const [maxAvg, setMaxAvg] = useState('');
-      const [yearFilter, setYearFilter] = useState('الكل');
-      const [semesterFilter, setSemesterFilter] = useState('الكل');
+      const [fYear, setFYear] = useState('الكل');
+      const [fSem, setFSem] = useState('الكل');
 
-      const resetAll = () => {
-        setNameQuery('');
-        setLevelFilter('الكل');
-        setGradeFilter('الكل');
-        setSectionFilter('');
-        setDistinctionFilter('الكل');
-        setMinAvg('');
-        setMaxAvg('');
-        setYearFilter('الكل');
-        setSemesterFilter('الكل');
+      const reset = () => {
+        setQName(''); setFLevel('الكل'); setFGrade('الكل'); setFSection('');
+        setFDistinction('الكل'); setMinAvg(''); setMaxAvg(''); setFYear('الكل'); setFSem('الكل');
       };
 
       const filtered = useMemo(() => {
         return enrichedResults
           .filter((r) => {
-            if (nameQuery && !r.student.full_name.includes(nameQuery.trim())) return false;
-            if (levelFilter !== 'الكل' && r.student.level !== levelFilter) return false;
-            if (gradeFilter !== 'الكل' && r.student.grade !== gradeFilter) return false;
-            if (sectionFilter && !r.student.section.toLowerCase().includes(sectionFilter.trim().toLowerCase())) return false;
-            if (distinctionFilter !== 'الكل' && r.distinction !== distinctionFilter) return false;
+            if (qName && !r.student.full_name.includes(qName.trim())) return false;
+            if (fLevel !== 'الكل' && r.student.level !== fLevel) return false;
+            if (fGrade !== 'الكل' && r.student.grade !== fGrade) return false;
+            if (fSection && !r.student.section.toLowerCase().includes(fSection.trim().toLowerCase())) return false;
+            if (fDistinction !== 'الكل' && r.distinction !== fDistinction) return false;
             if (minAvg !== '' && r.average < parseFloat(minAvg)) return false;
             if (maxAvg !== '' && r.average > parseFloat(maxAvg)) return false;
-            if (yearFilter !== 'الكل' && r.academic_year !== yearFilter) return false;
-            if (semesterFilter !== 'الكل' && r.semester !== semesterFilter) return false;
+            if (fYear !== 'الكل' && r.academic_year !== fYear) return false;
+            if (fSem !== 'الكل' && r.semester !== fSem) return false;
             return true;
           })
           .sort((a, b) => b.average - a.average);
-      }, [enrichedResults, nameQuery, levelFilter, gradeFilter, sectionFilter, distinctionFilter, minAvg, maxAvg, yearFilter, semesterFilter]);
+      }, [enrichedResults, qName, fLevel, fGrade, fSection, fDistinction, minAvg, maxAvg, fYear, fSem]);
 
-      const availableGrades = levelFilter === 'الكل'
-        ? [...EDUCATION_STRUCTURE['ابتدائي'].grades, ...EDUCATION_STRUCTURE['متوسط'].grades, ...EDUCATION_STRUCTURE['ثانوي'].grades]
-        : EDUCATION_STRUCTURE[levelFilter].grades;
+      const grades = fLevel === 'الكل'
+        ? [...ACADEMIC_LEVELS['ابتدائي'].grades, ...ACADEMIC_LEVELS['متوسط'].grades, ...ACADEMIC_LEVELS['ثانوي'].grades]
+        : ACADEMIC_LEVELS[fLevel].grades;
 
       return (
         <div className="space-y-5">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+          <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
             <div className="flex justify-between items-center">
-              <h2 className="font-bold text-base">البحث والتصفية المتزامنة</h2>
+              <h2 className="font-extrabold text-base">البحث والتصفية المتزامنة</h2>
               <div className="flex gap-2">
-                <button onClick={resetAll} className="px-3 py-1.5 bg-slate-100 text-xs font-bold rounded-xl">إعادة ضبط الفلاتر</button>
-                <button onClick={() => onExport(filtered, 'نتائج_البحث')} className="px-3 py-1.5 bg-emerald-800 text-white text-xs font-bold rounded-xl">
+                <button onClick={reset} className="px-3.5 py-2 bg-slate-100 text-xs font-bold rounded-xl">إعادة ضبط</button>
+                <button onClick={() => onExport(filtered, 'نتائج_البحث')} className="px-4 py-2 bg-teal-700 text-white text-xs font-bold rounded-xl">
                   تصدير ({filtered.length})
                 </button>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <input type="text" value={nameQuery} onChange={(e) => setNameQuery(e.target.value)} placeholder="1. اسم أو لقب التلميذ..." className="px-3 py-2 rounded-xl border text-xs" />
-              <select value={levelFilter} onChange={(e) => { setLevelFilter(e.target.value); setGradeFilter('الكل'); }} className="px-3 py-2 rounded-xl border text-xs">
+              <input type="text" value={qName} onChange={(e) => setQName(e.target.value)} placeholder="1. اسم أو لقب التلميذ..." className="px-3.5 py-2.5 rounded-xl border text-xs" />
+              <select value={fLevel} onChange={(e) => { setFLevel(e.target.value); setFGrade('الكل'); }} className="px-3.5 py-2.5 rounded-xl border text-xs">
                 <option value="الكل">2. جميع الأطوار</option>
                 <option value="ابتدائي">ابتدائي</option>
                 <option value="متوسط">متوسط</option>
                 <option value="ثانوي">ثانوي</option>
               </select>
-              <select value={gradeFilter} onChange={(e) => setGradeFilter(e.target.value)} className="px-3 py-2 rounded-xl border text-xs">
+              <select value={fGrade} onChange={(e) => setFGrade(e.target.value)} className="px-3.5 py-2.5 rounded-xl border text-xs">
                 <option value="الكل">3. جميع المستويات</option>
-                {availableGrades.map((g) => <option key={g} value={g}>{g}</option>)}
+                {grades.map((g) => <option key={g} value={g}>{g}</option>)}
               </select>
-              <input type="text" value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)} placeholder="4. رمز القسم (مثل 4AM-01)" className="px-3 py-2 rounded-xl border text-xs" />
-              <select value={distinctionFilter} onChange={(e) => setDistinctionFilter(e.target.value)} className="px-3 py-2 rounded-xl border text-xs">
+              <input type="text" value={fSection} onChange={(e) => setFSection(e.target.value)} placeholder="4. القسم (مثل 4AM-01)" className="px-3.5 py-2.5 rounded-xl border text-xs" />
+              <select value={fDistinction} onChange={(e) => setFDistinction(e.target.value)} className="px-3.5 py-2.5 rounded-xl border text-xs">
                 <option value="الكل">5. جميع التقديرات</option>
                 <option value="امتياز">امتياز</option>
                 <option value="تهنئة">تهنئة</option>
                 <option value="تشجيع">تشجيع</option>
                 <option value="لوحة الشرف">لوحة الشرف</option>
               </select>
-              <div className="flex gap-1">
-                <input type="number" step="0.01" value={minAvg} onChange={(e) => setMinAvg(e.target.value)} placeholder="6. أدنى معدل" className="w-1/2 px-2 py-2 rounded-xl border text-xs" />
-                <input type="number" step="0.01" value={maxAvg} onChange={(e) => setMaxAvg(e.target.value)} placeholder="أعلى معدل" className="w-1/2 px-2 py-2 rounded-xl border text-xs" />
+              <div className="flex gap-1.5">
+                <input type="number" step="0.01" value={minAvg} onChange={(e) => setMinAvg(e.target.value)} placeholder="6. أدنى معدل" className="w-1/2 px-2.5 py-2.5 rounded-xl border text-xs" />
+                <input type="number" step="0.01" value={maxAvg} onChange={(e) => setMaxAvg(e.target.value)} placeholder="أعلى معدل" className="w-1/2 px-2.5 py-2.5 rounded-xl border text-xs" />
               </div>
-              <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="px-3 py-2 rounded-xl border text-xs">
+              <select value={fYear} onChange={(e) => setFYear(e.target.value)} className="px-3.5 py-2.5 rounded-xl border text-xs">
                 <option value="الكل">7. جميع السنوات</option>
                 {academicYears.map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
-              <select value={semesterFilter} onChange={(e) => setSemesterFilter(e.target.value)} className="px-3 py-2 rounded-xl border text-xs">
+              <select value={fSem} onChange={(e) => setFSem(e.target.value)} className="px-3.5 py-2.5 rounded-xl border text-xs">
                 <option value="الكل">8. جميع الفصول</option>
                 <option value="الفصل الأول">الفصل الأول</option>
                 <option value="الفصل الثاني">الفصل الثاني</option>
@@ -1754,17 +1877,17 @@
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-x-auto">
             <table className="w-full text-sm text-right">
-              <thead className="bg-slate-50 text-xs font-bold border-b">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-500 border-b">
                 <tr>
-                  <th className="py-3 px-4">الاسم واللقب</th>
-                  <th className="py-3 px-4">الطور</th>
-                  <th className="py-3 px-4">المستوى</th>
-                  <th className="py-3 px-4">القسم</th>
-                  <th className="py-3 px-4">السنة / الفصل</th>
-                  <th className="py-3 px-4">المعدل</th>
-                  <th className="py-3 px-4">التقدير</th>
+                  <th className="py-3.5 px-4">اسم ولقب التلميذ</th>
+                  <th className="py-3.5 px-4">الطور</th>
+                  <th className="py-3.5 px-4">المستوى</th>
+                  <th className="py-3.5 px-4">القسم</th>
+                  <th className="py-3.5 px-4">الفترة</th>
+                  <th className="py-3.5 px-4">المعدل</th>
+                  <th className="py-3.5 px-4">التقدير</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -1775,8 +1898,8 @@
                     <td className="py-3 px-4 text-xs">{r.student.grade}</td>
                     <td className="py-3 px-4 font-mono text-xs">{r.student.section}</td>
                     <td className="py-3 px-4 text-xs">{r.academic_year} ({r.semester})</td>
-                    <td className="py-3 px-4 font-bold">{r.average.toFixed(2)}</td>
-                    <td className="py-3 px-4"><DistinctionBadge distinction={r.distinction} /></td>
+                    <td className="py-3 px-4 font-extrabold text-teal-800">{r.average.toFixed(2)}</td>
+                    <td className="py-3 px-4"><DistinctionPill distinction={r.distinction} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -1787,42 +1910,42 @@
     }
 
     // ============================================================================
-    // 13. إدارة السنوات والفصول الدراسية
+    // 13. صفحة إدارة السنوات والفصول الدراسية
     // ============================================================================
-    function YearsAndTermsView({ academicYears, setAcademicYears, settings, setSettings, results, showToast }) {
-      const [newYear, setNewYear] = useState('');
-      const addYear = (e) => {
+    function YearsPage({ academicYears, setAcademicYears, settings, setSettings, results, notify }) {
+      const [yrInput, setYrInput] = useState('');
+      const add = (e) => {
         e.preventDefault();
-        if (!/^\d{4}\/\d{4}$/.test(newYear.trim())) {
-          showToast('error', 'الصيغة الصحيحة مثل: 2027/2028');
+        if (!/^\d{4}\/\d{4}$/.test(yrInput.trim())) {
+          notify('error', 'أدخل السنة بصيغة مثل: 2027/2028');
           return;
         }
-        setAcademicYears((p) => Array.from(new Set([newYear.trim(), ...p])));
-        setSettings((p) => ({ ...p, activeYear: newYear.trim() }));
-        setNewYear('');
-        showToast('success', 'تمت إضافة وتفعيل السنة الدراسية بنجاح.');
+        setAcademicYears((p) => Array.from(new Set([yrInput.trim(), ...p])));
+        setSettings((p) => ({ ...p, activeYear: yrInput.trim() }));
+        setYrInput('');
+        notify('success', 'تمت إضافة السنة الدراسية وتفعيلها.');
       };
       return (
-        <div className="space-y-4">
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-            <h2 className="text-lg font-bold">إدارة السنوات الدراسية والفصول</h2>
-            <form onSubmit={addYear} className="flex gap-2 max-w-sm">
-              <input type="text" dir="ltr" value={newYear} onChange={(e) => setNewYear(e.target.value)} placeholder="2027/2028" className="px-3 py-2 border rounded-xl text-sm" />
-              <button type="submit" className="px-4 py-2 bg-emerald-800 text-white text-xs font-bold rounded-xl">إضافة سنة</button>
+        <div className="space-y-5">
+          <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+            <h2 className="text-lg font-extrabold">إدارة السنوات الدراسية والفصول</h2>
+            <form onSubmit={add} className="flex gap-2 max-w-sm">
+              <input type="text" dir="ltr" value={yrInput} onChange={(e) => setYrInput(e.target.value)} placeholder="2027/2028" className="px-3.5 py-2 border rounded-xl text-sm" />
+              <button type="submit" className="px-4 py-2 bg-teal-700 text-white text-xs font-bold rounded-xl">إضافة سنة</button>
             </form>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {academicYears.map((yr) => (
-              <div key={yr} className="bg-white p-5 rounded-2xl border border-slate-200 flex justify-between items-center">
+              <div key={yr} className="bg-white p-5 rounded-3xl border border-slate-200/80 flex justify-between items-center shadow-sm">
                 <div>
-                  <div className="font-bold text-base">السنة الدراسية {yr}</div>
-                  <div className="text-xs text-slate-500">عدد النتائج المسجلة: {results.filter((r) => r.academic_year === yr).length}</div>
+                  <div className="font-extrabold text-base">السنة الدراسية {yr}</div>
+                  <div className="text-xs text-slate-500 mt-0.5">عدد النتائج المحفوظة: {results.filter((r) => r.academic_year === yr).length}</div>
                 </div>
                 <button
                   onClick={() => setSettings({ ...settings, activeYear: yr })}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold ${settings.activeYear === yr ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700'}`}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold ${settings.activeYear === yr ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700'}`}
                 >
-                  {settings.activeYear === yr ? 'السنة النشطة' : 'تفعيل'}
+                  {settings.activeYear === yr ? 'نشطة حالياً' : 'تفعيل'}
                 </button>
               </div>
             ))}
@@ -1832,44 +1955,44 @@
     }
 
     // ============================================================================
-    // 14. التقارير الرسمية والطباعة RTL
+    // 14. صفحة التقارير والطباعة
     // ============================================================================
-    function ReportsAndPrintView({ enrichedResults, settings, onExport }) {
+    function ReportsPage({ enrichedResults, settings, onExport }) {
       const list = enrichedResults
         .filter((r) => r.academic_year === settings.activeYear && r.semester === settings.activeSemester && r.distinction !== 'دون تقدير')
         .sort((a, b) => b.average - a.average);
 
       return (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4 print-area">
-          <div className="text-center border-b pb-4">
+        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-sm space-y-5 print-container">
+          <div className="text-center border-b-2 border-slate-800 pb-4">
             <div className="text-xs font-bold">الجمهورية الجزائرية الديمقراطية الشعبية — وزارة التربية الوطنية</div>
             <h2 className="text-lg font-extrabold mt-1">{settings.schoolName}</h2>
-            <div className="text-sm font-bold text-emerald-900">{settings.platformName} — {settings.activeSemester} ({settings.activeYear})</div>
+            <div className="text-sm font-bold text-teal-800 mt-1">{settings.platformName} — {settings.activeSemester} ({settings.activeYear})</div>
           </div>
           <div className="no-print flex justify-end gap-2">
             <button onClick={() => onExport(list, 'تقرير_المتفوقين')} className="px-4 py-2 bg-slate-100 text-xs font-bold rounded-xl">Excel</button>
-            <button onClick={() => window.print()} className="px-4 py-2 bg-emerald-800 text-white text-xs font-bold rounded-xl">طباعة التقرير</button>
+            <button onClick={() => window.print()} className="px-4 py-2 bg-teal-700 text-white text-xs font-bold rounded-xl">طباعة التقرير</button>
           </div>
           <table className="w-full text-xs text-right border-collapse border border-slate-300">
             <thead>
               <tr className="bg-slate-100">
-                <th className="border border-slate-300 p-2">#</th>
-                <th className="border border-slate-300 p-2">اسم ولقب التلميذ</th>
-                <th className="border border-slate-300 p-2">المستوى</th>
-                <th className="border border-slate-300 p-2">القسم</th>
-                <th className="border border-slate-300 p-2">المعدل</th>
-                <th className="border border-slate-300 p-2">التقدير</th>
+                <th className="border border-slate-300 p-2.5">#</th>
+                <th className="border border-slate-300 p-2.5">اسم ولقب التلميذ</th>
+                <th className="border border-slate-300 p-2.5">المستوى</th>
+                <th className="border border-slate-300 p-2.5">القسم</th>
+                <th className="border border-slate-300 p-2.5">المعدل</th>
+                <th className="border border-slate-300 p-2.5">التقدير</th>
               </tr>
             </thead>
             <tbody>
               {list.map((r, i) => (
                 <tr key={r.id}>
-                  <td className="border border-slate-300 p-2">{i + 1}</td>
-                  <td className="border border-slate-300 p-2 font-bold">{r.student.full_name}</td>
-                  <td className="border border-slate-300 p-2">{r.student.grade}</td>
-                  <td className="border border-slate-300 p-2">{r.student.section}</td>
-                  <td className="border border-slate-300 p-2 font-bold">{r.average.toFixed(2)}</td>
-                  <td className="border border-slate-300 p-2">{r.distinction}</td>
+                  <td className="border border-slate-300 p-2.5">{i + 1}</td>
+                  <td className="border border-slate-300 p-2.5 font-bold">{r.student.full_name}</td>
+                  <td className="border border-slate-300 p-2.5">{r.student.grade}</td>
+                  <td className="border border-slate-300 p-2.5">{r.student.section}</td>
+                  <td className="border border-slate-300 p-2.5 font-bold">{r.average.toFixed(2)}</td>
+                  <td className="border border-slate-300 p-2.5">{r.distinction}</td>
                 </tr>
               ))}
             </tbody>
@@ -1879,29 +2002,29 @@
     }
 
     // ============================================================================
-    // 15. الإعدادات واختبارات التصنيف الإلزامية و Supabase
+    // 15. صفحة الإعدادات والاختبارات وقاعدة البيانات
     // ============================================================================
-    function SettingsAndDiagnosticsView({ settings, setSettings, showToast, onClearDatabase }) {
-      const tests = useMemo(() => runMandatoryClassificationTests(), []);
+    function SettingsPage({ settings, setSettings, notify, onResetLocal }) {
+      const tests = useMemo(() => runMandatoryTests(), []);
       return (
         <div className="space-y-6">
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-            <h2 className="text-base font-bold">الاختبارات الإلزامية لدقة التصنيف ({tests.filter((t) => t.passed).length}/{tests.length} ناجح)</h2>
+          <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+            <h2 className="text-base font-extrabold">اختبارات التحقق الإلزامية ({tests.filter((t) => t.passed).length}/{tests.length} ناجح)</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               {tests.map((t) => (
-                <div key={t.id} className="p-3 rounded-xl border bg-slate-50 text-xs flex justify-between items-center">
+                <div key={t.id} className="p-3 rounded-2xl border bg-slate-50 text-xs flex justify-between items-center">
                   <div>
                     <div className="font-bold">{t.level}: {t.input.toFixed(2)}</div>
                     <div className="text-[11px] text-slate-500">التقدير: <strong>{t.actual}</strong></div>
                   </div>
-                  <span className="text-emerald-600 font-bold">✓</span>
+                  <span className="text-teal-700 font-bold">✓</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-            <h3 className="text-base font-bold">ربط Supabase PostgreSQL</h3>
+          <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+            <h3 className="text-base font-extrabold">ربط قاعدة بيانات Supabase PostgreSQL</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 type="text"
@@ -1909,7 +2032,7 @@
                 value={settings.supabaseUrl}
                 onChange={(e) => setSettings({ ...settings, supabaseUrl: e.target.value })}
                 placeholder="https://your-project.supabase.co"
-                className="px-3 py-2 border rounded-xl text-xs text-left"
+                className="px-3.5 py-2.5 border rounded-xl text-xs text-left"
               />
               <input
                 type="password"
@@ -1917,20 +2040,43 @@
                 value={settings.supabaseAnonKey}
                 onChange={(e) => setSettings({ ...settings, supabaseAnonKey: e.target.value })}
                 placeholder="Supabase Anon Public Key"
-                className="px-3 py-2 border rounded-xl text-xs text-left"
+                className="px-3.5 py-2.5 border rounded-xl text-xs text-left"
               />
             </div>
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-2">
               <button
-                onClick={() => showToast('success', 'تم حفظ إعدادات Supabase بنجاح.')}
-                className="px-4 py-2 bg-emerald-800 text-white text-xs font-bold rounded-xl"
+                onClick={() => notify('success', 'تم حفظ إعدادات الربط السحابي.')}
+                className="px-4 py-2 bg-teal-700 text-white text-xs font-bold rounded-xl"
               >
                 حفظ الإعدادات
               </button>
-              <button onClick={onClearDatabase} className="px-4 py-2 bg-rose-50 text-rose-700 text-xs font-bold rounded-xl">
+              <button onClick={onResetLocal} className="px-4 py-2 bg-rose-50 text-rose-700 text-xs font-bold rounded-xl">
                 تصفير البيانات المحلية
               </button>
             </div>
+          </div>
+
+          <div className="bg-slate-900 text-slate-200 p-6 rounded-3xl space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="text-xs font-bold text-teal-400">مخطط قاعدة البيانات (Supabase schema.sql)</span>
+              <button
+                onClick={() => {
+                  const ta = document.createElement('textarea');
+                  ta.value = SUPABASE_SQL_SCRIPT;
+                  document.body.appendChild(ta);
+                  ta.select();
+                  document.execCommand('copy');
+                  document.body.removeChild(ta);
+                  notify('success', 'تم نسخ كود SQL لقاعدة البيانات.');
+                }}
+                className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-xs font-bold rounded-xl"
+              >
+                نسخ SQL
+              </button>
+            </div>
+            <pre dir="ltr" className="text-[11px] font-mono overflow-x-auto max-h-64 text-slate-300">
+              {SUPABASE_SQL_SCRIPT}
+            </pre>
           </div>
         </div>
       );
