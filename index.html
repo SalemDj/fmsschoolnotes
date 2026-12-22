@@ -146,8 +146,6 @@
     }
 
     function cleanArabicName(raw) {
-      // لا تستخدم \\b مع العربية: حدود الكلمات في JavaScript لا تتعرف
-      // بصورة صحيحة على الحروف العربية. نعالج الكلمات بعد تقسيم النص.
       const stopWords = new Set([
         'امتياز', 'تهنئة', 'تشجيع', 'لوحة', 'الشرف', 'ملاحظات', 'المعدل',
         'الفصلي', 'اللقب', 'الاسم', 'والاسم', 'الرقم', 'تقدير', 'ناجح',
@@ -157,11 +155,11 @@
       ]);
       return String(raw || '')
         .normalize('NFKC')
-        .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
         .replace(/[0-9٠-٩]/g, ' ')
-        .replace(/[.,/\\\\|_*#@!$%^&()[\\]{}+=<>~`؟?;:«»"'؛،–—-]/g, ' ')
-        .replace(/[^\\u0621-\\u064A\\s]/g, ' ')
-        .split(/\\s+/)
+        .replace(/[.,\/\\|_*#@!$%^&(){}\[\]+=<>~`؟?;:«»"'؛،–—-]/g, ' ')
+        .replace(/[^\u0621-\u064A\s]/g, ' ')
+        .split(/\s+/)
         .filter((word) => word && !stopWords.has(word) && word.length >= 2)
         .join(' ')
         .trim();
@@ -408,7 +406,7 @@
           it.x < pageWidth * 0.90 &&
           Math.abs(it.y - anchor.y) <= 5
         );
-        const averagePattern = /(?:لا|نعم)\\s*([0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2})/;
+        const averagePattern = /(?:لا|نعم)\s*([0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2})/;
         let averageText = null;
         for (const it of rowBandItems) {
           const match = it.str.match(averagePattern);
