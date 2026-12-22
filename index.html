@@ -339,9 +339,7 @@
         .filter(it => it.str && it.str.trim())
         .map(it => ({
           str: String(it.str).normalize('NFKC').trim(),
-          x: it.transform[4],
-          y: it.transform[5],
-          width: it.width || 0
+          x: it.transform[4], y: it.transform[5], width: it.width || 0
         }));
       if (!items.length) return [];
 
@@ -433,15 +431,10 @@
 
         extracted.push({
           tempId: 'row-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6),
-          full_name: finalName,
-          averageStr: validAvg.toFixed(2),
-          average: validAvg,
-          level: detectedLevel,
-          grade: fallbackGrade,
-          section: fallbackSection,
+          full_name: finalName, averageStr: validAvg.toFixed(2), average: validAvg,
+          level: detectedLevel, grade: fallbackGrade, section: fallbackSection,
           distinction: avgCheck.valid ? calculateDistinction(detectedLevel, validAvg) : 'دون تقدير',
-          isValid: avgCheck.valid,
-          isDuplicate,
+          isValid: avgCheck.valid, isDuplicate,
           issueMessage: !avgCheck.valid ? avgCheck.reason : isDuplicate ? 'تنبيه: اسم مكرر في نفس القسم' : undefined
         });
       }
@@ -1471,7 +1464,7 @@
               const rawConcat = textContent.items.map((it) => it.str).join('').normalize('NFKC');
               // لا نعتبر Arabic Presentation Forms دليلاً على تلف الملف؛ NFKC يعيدها
               // إلى حروف عربية عادية. نلجأ إلى OCR فقط إذا لم يوجد نص عربي قابل للقراءة.
-              const isBrokenArabicEncoding = !/[\\u0600-\\u06FF]/.test(rawConcat);
+              const isBrokenArabicEncoding = !/[\u0600-\u06FF]/.test(rawConcat);
 
               let pageRows = [];
 
