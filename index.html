@@ -49,7 +49,7 @@
     }
 
     // ============================================================================
-    // 1. الهياكل والثوابت التعليمية الجزائرية
+    // 1. الثوابت ومحرك التصنيف والتنظيف (Constants & Classification Engine)
     // ============================================================================
     const ACADEMIC_LEVELS = {
       'ابتدائي': {
@@ -69,7 +69,7 @@
           'السنة الثالثة متوسط',
           'السنة الرابعة متوسط'
         ],
-        sections: ['1AM-01', '1AM-02', '2AM-01', '3AM-01', '3AM-02', '4AM-01', '4AM-02']
+        sections: ['1AM-01', '2AM-01', '3AM-01', '3AM-02', '4AM-01', '4AM-02']
       },
       'ثانوي': {
         grades: [
@@ -77,132 +77,76 @@
           'السنة الثانية ثانوي',
           'السنة الثالثة ثانوي'
         ],
-        sections: ['1AS-01', '1AS-02', '2AS-01', '3AS-01', '3AS-02']
+        sections: ['1AS-01', '2AS-01', '3AS-01']
       }
     };
 
-    const ADMIN_AUTH = {
-      email: 'slemdjamaaoui@gmail.com',
-      password: 'fmsschool01',
-      name: 'مدير النظام — المجمع المدرسي',
-      role: 'مدير النظام'
-    };
+    const SUPABASE_SCHEMA_SQL = `-- مخطط قاعدة بيانات دليل التميز (Supabase PostgreSQL)
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE TABLE IF NOT EXISTS public.students (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  full_name TEXT NOT NULL,
+  education_level TEXT NOT NULL,
+  grade_name TEXT NOT NULL,
+  section_code TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS public.academic_results (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  student_id UUID REFERENCES public.students(id) ON DELETE CASCADE,
+  academic_year TEXT NOT NULL,
+  semester TEXT NOT NULL,
+  average NUMERIC(4,2) NOT NULL,
+  distinction TEXT NOT NULL
+);`;
 
-    // ============================================================================
-    // 2. محرك التصنيف الآلي الدقيق (منزلتين عشريتين)
-    // ============================================================================
     function calculateDistinction(level, rawAvg) {
-      if (rawAvg === null || rawAvg === undefined || isNaN(rawAvg)) return 'دون تقدير';
+      if (rawAvg === null || isNaN(rawAvg)) return 'دون تقدير';
       const avg = Math.round(rawAvg * 100) / 100;
-
       if (level === 'متوسط' || level === 'ثانوي') {
-        if (avg < 0 || avg > 20) return 'دون تقدير';
-        if (avg >= 18.00) return 'امتياز';
-        if (avg >= 16.00) return 'تهنئة';
-        if (avg >= 14.00) return 'تشجيع';
-        if (avg >= 13.00) return 'لوحة الشرف';
+        if (avg >= 18.00 && avg <= 20.00) return 'امتياز';
+        if (avg >= 16.00 && avg < 18.00) return 'تهنئة';
+        if (avg >= 14.00 && avg < 16.00) return 'تشجيع';
+        if (avg >= 13.00 && avg < 14.00) return 'لوحة الشرف';
         return 'دون تقدير';
       }
-
       if (level === 'ابتدائي') {
-        if (avg < 0 || avg > 10) return 'دون تقدير';
-        if (avg >= 9.00) return 'امتياز';
-        if (avg >= 8.00) return 'تهنئة';
-        if (avg >= 7.00) return 'تشجيع';
+        if (avg >= 9.00 && avg <= 10.00) return 'امتياز';
+        if (avg >= 8.00 && avg < 9.00) return 'تهنئة';
+        if (avg >= 7.00 && avg < 8.00) return 'تشجيع';
         return 'دون تقدير';
       }
-
       return 'دون تقدير';
     }
 
     function validateAverage(level, avg) {
-      if (avg === null || isNaN(avg)) return { valid: false, reason: 'المعدل غير رقمي أو مفقود' };
+      if (avg === null || isNaN(avg)) return { valid: false, reason: 'المعدل غير رقمي' };
       const rounded = Math.round(avg * 100) / 100;
-      if (rounded < 0) return { valid: false, reason: 'المعدل لا يمكن أن يكون سالباً' };
-      if (level === 'ابتدائي' && rounded > 10) return { valid: false, reason: 'معدل الابتدائي يجب أن يكون بين 0.00 و 10.00' };
-      if ((level === 'متوسط' || level === 'ثانوي') && rounded > 20) return { valid: false, reason: 'معدل المتوسط/الثانوي يجب أن يكون بين 0.00 و 20.00' };
+      if (rounded < 0) return { valid: false, reason: 'المعدل سالب' };
+      if (level === 'ابتدائي' && rounded > 10) return { valid: false, reason: 'يتجاوز 10.00' };
+      if ((level === 'متوسط' || level === 'ثانوي') && rounded > 20) return { valid: false, reason: 'يتجاوز 20.00' };
       return { valid: true };
     }
 
     function parseNormalizedAverage(str) {
       if (str === null || str === undefined) return null;
-      const cleaned = String(str)
+      const clean = String(str)
         .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d).toString())
         .replace(/,/g, '.')
-        .replace(/[^\d.]/g, '')
         .trim();
-      if (!cleaned) return null;
-      const num = parseFloat(cleaned);
-      if (isNaN(num)) return null;
-      return Math.round(num * 100) / 100;
+      const num = parseFloat(clean);
+      return isNaN(num) ? null : Math.round(num * 100) / 100;
     }
 
-    // ============================================================================
-    // 3. معالج إعادة كتابة الأسماء والألقاب العربية وتنظيفها
-    // ============================================================================
     function sanitizeArabicFullName(raw) {
-      if (!raw) return '';
-      let text = String(raw).normalize('NFKC');
-      text = text
+      return String(raw || '')
+        .normalize('NFKC')
         .replace(/[0-9٠-٩.,/\\|_*#@!$%^&()[\]{}+=<>~`؟?;:«»"'-]/g, ' ')
-        .replace(/\b(امتياز|تهنئة|تشجيع|لوحة الشرف|ملاحظات|المعدل|الفصلي|اللقب|الاسم|الرقم|تقدير|ناجح|راسب|معفى|لا|نعم|غم|غ|م)\b/g, ' ')
-        .replace(/[^\u0600-\u06FF\s]/g, ' ')
+        .replace(/\b(معفى|نعم|لا|غم|امتياز|تهنئة|تشجيع|لوحة الشرف|المعدل|اللقب|الاسم|الرقم|تقدير|ناجح|راسب)\b/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
-
-      return text
-        .split(' ')
-        .filter((w) => w.length >= 2)
-        .join(' ')
-        .trim();
     }
 
-    function autoDetectFileMetadata(text, fileName = '') {
-      const combined = `${text || ''} ${fileName || ''}`;
-      let level;
-      let grade;
-      let section;
-
-      if (combined.includes('ابتدائي') || /AP/i.test(combined)) level = 'ابتدائي';
-      else if (combined.includes('متوسط') || /AM/i.test(combined)) level = 'متوسط';
-      else if (combined.includes('ثانوي') || /AS/i.test(combined)) level = 'ثانوي';
-
-      const allGrades = [
-        ...ACADEMIC_LEVELS['ابتدائي'].grades,
-        ...ACADEMIC_LEVELS['متوسط'].grades,
-        ...ACADEMIC_LEVELS['ثانوي'].grades
-      ];
-      for (const g of allGrades) {
-        if (combined.includes(g)) {
-          grade = g;
-          break;
-        }
-      }
-
-      if (!grade) {
-        const amattiMatch = combined.match(/القسم\s*[:：]?\s*(أولى|اولى|ثانية|ثالثة|رابعة|خامسة)\s*(\d+)/);
-        if (amattiMatch) {
-          const ord = amattiMatch[1];
-          const secNum = amattiMatch[2].padStart(2, '0');
-          const activeLvl = level || 'متوسط';
-          const prefix = activeLvl === 'ابتدائي' ? 'AP' : activeLvl === 'ثانوي' ? 'AS' : 'AM';
-          const gradeIdx = ord.includes('أولى') || ord.includes('اولى') ? 0 : ord.includes('ثانية') ? 1 : ord.includes('ثالثة') ? 2 : ord.includes('رابعة') ? 3 : 4;
-          grade = ACADEMIC_LEVELS[activeLvl].grades[gradeIdx] || ACADEMIC_LEVELS[activeLvl].grades[0];
-          section = `${gradeIdx + 1}${prefix}-${secNum}`;
-        }
-      }
-
-      if (!section) {
-        const codeMatch = combined.match(/\b([1-5](?:AP|AM|AS)[-_/ ]?\d{1,2})\b/i);
-        if (codeMatch) section = codeMatch[1].toUpperCase().replace(/[\s_]+/g, '-');
-      }
-
-      return { level, grade, section };
-    }
-
-    // ============================================================================
-    // 4. اختبارات الوحدة الإلزامية (16 حالة حدية)
-    // ============================================================================
     function runMandatoryClassificationTests() {
       const cases = [
         { level: 'متوسط', input: 18.00, expected: 'امتياز' },
@@ -222,100 +166,70 @@
         { level: 'ابتدائي', input: 7.00, expected: 'تشجيع' },
         { level: 'ابتدائي', input: 6.99, expected: 'دون تقدير' }
       ];
-      return cases.map((c, idx) => {
-        const actual = calculateDistinction(c.level, c.input);
-        return { ...c, id: `TC-${idx + 1}`, actual, passed: actual === c.expected };
+      return cases.map((tc, i) => {
+        const actual = calculateDistinction(tc.level, tc.input);
+        return { id: `TC-${i + 1}`, ...tc, actual, passed: actual === tc.expected };
       });
     }
 
     // ============================================================================
-    // 5. مخطط قاعدة بيانات Supabase SQL
-    // ============================================================================
-    const SUPABASE_SCHEMA_SQL = `-- قاعدة بيانات: دليل التميز – المجمع المدرسي المجاهد فرجاني محمد الصالح
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
-CREATE TABLE IF NOT EXISTS public.students (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  full_name TEXT NOT NULL,
-  education_level TEXT NOT NULL CHECK (education_level IN ('ابتدائي', 'متوسط', 'ثانوي')),
-  grade_name TEXT NOT NULL,
-  section_code TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'متمدرس',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT unique_student_identity UNIQUE (full_name, education_level, grade_name, section_code)
-);
-
-CREATE TABLE IF NOT EXISTS public.academic_results (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  student_id UUID NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
-  academic_year TEXT NOT NULL,
-  semester TEXT NOT NULL CHECK (semester IN ('الفصل الأول', 'الفصل الثاني', 'الفصل الثالث')),
-  average NUMERIC(4,2) NOT NULL CHECK (average >= 0.00 AND average <= 20.00),
-  distinction TEXT NOT NULL CHECK (distinction IN ('امتياز', 'تهنئة', 'تشجيع', 'لوحة الشرف', 'دون تقدير')),
-  recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT unique_student_term_result UNIQUE (student_id, academic_year, semester)
-);
-
-ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.academic_results ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Authenticated read/write students" ON public.students FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR ALL TO authenticated USING (true) WITH CHECK (true);`;
-
-    // ============================================================================
-    // 6. المكون الرئيسي للتطبيق (App)
+    // 2. المكون الرئيسي للتطبيق (Main App Component)
     // ============================================================================
     function App() {
+      const ADMIN = {
+        email: 'slemdjamaaoui@gmail.com',
+        password: 'fmsschool01',
+        name: 'مدير النظام — المجمع المدرسي'
+      };
+
       const [user, setUser] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_user');
-        return saved ? JSON.parse(saved) : null;
+        const s = localStorage.getItem('tamayoz_auth_user');
+        return s ? JSON.parse(s) : null;
       });
-      const [emailInput, setEmailInput] = useState(ADMIN_AUTH.email);
-      const [passwordInput, setPasswordInput] = useState(ADMIN_AUTH.password);
-      const [loginError, setLoginError] = useState('');
+      const [email, setEmail] = useState(ADMIN.email);
+      const [password, setPassword] = useState(ADMIN.password);
+      const [loginErr, setLoginErr] = useState('');
 
       const [settings, setSettings] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_settings');
-        return saved ? JSON.parse(saved) : {
-          schoolName: 'المجمع المدرسي المجاهد فرجاني محمد الصالح',
-          platformName: 'دليل التميز',
-          activeYear: '2026/2027',
-          activeSemester: 'الفصل الأول',
-          supabaseUrl: '',
-          supabaseAnonKey: '',
-          isConnected: false
-        };
+        const s = localStorage.getItem('tamayoz_settings');
+        return s
+          ? JSON.parse(s)
+          : {
+              schoolName: 'المجمع المدرسي المجاهد فرجاني محمد الصالح',
+              platformName: 'دليل التميز',
+              activeYear: '2026/2027',
+              activeSemester: 'الفصل الأول',
+              supabaseUrl: '',
+              supabaseAnonKey: ''
+            };
       });
 
       const [students, setStudents] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_students');
-        return saved ? JSON.parse(saved) : [];
+        const s = localStorage.getItem('tamayoz_students');
+        return s ? JSON.parse(s) : [];
       });
-
       const [results, setResults] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_results');
-        return saved ? JSON.parse(saved) : [];
+        const s = localStorage.getItem('tamayoz_results');
+        return s ? JSON.parse(s) : [];
       });
-
       const [importLogs, setImportLogs] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_logs');
-        return saved ? JSON.parse(saved) : [];
+        const s = localStorage.getItem('tamayoz_import_logs');
+        return s ? JSON.parse(s) : [];
       });
-
       const [academicYears, setAcademicYears] = useState(() => {
-        const saved = localStorage.getItem('tamayoz_years');
-        return saved ? JSON.parse(saved) : ['2026/2027', '2025/2026'];
+        const s = localStorage.getItem('tamayoz_years');
+        return s ? JSON.parse(s) : ['2026/2027', '2025/2026'];
       });
 
       useEffect(() => localStorage.setItem('tamayoz_students', JSON.stringify(students)), [students]);
       useEffect(() => localStorage.setItem('tamayoz_results', JSON.stringify(results)), [results]);
-      useEffect(() => localStorage.setItem('tamayoz_logs', JSON.stringify(importLogs)), [importLogs]);
+      useEffect(() => localStorage.setItem('tamayoz_import_logs', JSON.stringify(importLogs)), [importLogs]);
       useEffect(() => localStorage.setItem('tamayoz_years', JSON.stringify(academicYears)), [academicYears]);
       useEffect(() => localStorage.setItem('tamayoz_settings', JSON.stringify(settings)), [settings]);
 
       const [activeTab, setActiveTab] = useState('dashboard');
       const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-      const [mobileDrawer, setMobileDrawer] = useState(false);
+      const [mobileOpen, setMobileOpen] = useState(false);
       const [toast, setToast] = useState(null);
 
       const notify = (type, message) => {
@@ -326,8 +240,8 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
       const enrichedResults = useMemo(() => {
         return results
           .map((r) => {
-            const student = students.find((s) => s.id === r.student_id);
-            return student ? { ...r, student } : null;
+            const stu = students.find((s) => s.id === r.student_id);
+            return stu ? { ...r, student: stu } : null;
           })
           .filter(Boolean);
       }, [results, students]);
@@ -338,58 +252,10 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
           .sort((a, b) => b.average - a.average);
       }, [enrichedResults, settings.activeYear, settings.activeSemester]);
 
-      const dashboardStats = useMemo(() => {
-        const total = students.length;
-        const primary = students.filter((s) => s.level === 'ابتدائي').length;
-        const middle = students.filter((s) => s.level === 'متوسط').length;
-        const secondary = students.filter((s) => s.level === 'ثانوي').length;
-
-        const imtiyaz = activeTermResults.filter((r) => r.distinction === 'امتياز').length;
-        const tahnia = activeTermResults.filter((r) => r.distinction === 'تهنئة').length;
-        const tashjee = activeTermResults.filter((r) => r.distinction === 'تشجيع').length;
-        const honor = activeTermResults.filter((r) => r.distinction === 'لوحة الشرف').length;
-
-        const sectionsMap = {};
-        students.forEach((s) => {
-          const key = `${s.grade}__${s.section}`;
-          if (!sectionsMap[key]) {
-            sectionsMap[key] = { level: s.level, grade: s.grade, section: s.section, count: 0 };
-          }
-          sectionsMap[key].count += 1;
-        });
-
-        return {
-          total, primary, middle, secondary,
-          imtiyaz, tahnia, tashjee, honor,
-          sectionsList: Object.values(sectionsMap)
-        };
-      }, [students, activeTermResults]);
-
-      const handleLogin = (e) => {
-        e.preventDefault();
-        if (
-          emailInput.trim().toLowerCase() === ADMIN_AUTH.email.toLowerCase() &&
-          passwordInput.trim() === ADMIN_AUTH.password
-        ) {
-          const userData = { email: ADMIN_AUTH.email, name: ADMIN_AUTH.name, role: ADMIN_AUTH.role };
-          setUser(userData);
-          localStorage.setItem('tamayoz_user', JSON.stringify(userData));
-          setLoginError('');
-          notify('success', `مرحباً بك في ${settings.platformName}`);
-        } else {
-          setLoginError('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
-        }
-      };
-
-      const handleLogout = () => {
-        setUser(null);
-        localStorage.removeItem('tamayoz_user');
-      };
-
-      const saveStudentWithResult = (payload) => {
+      const upsertStudentAndResult = (payload) => {
         const cleanName = sanitizeArabicFullName(payload.full_name);
         if (!cleanName || cleanName.length < 3) {
-          return { success: false, message: 'يرجى إدخال اسم ولقب صحيح للتلميذ.' };
+          return { success: false, message: 'يرجى إدخال اسم ولقب صحيح.' };
         }
         const check = validateAverage(payload.level, payload.average);
         if (!check.valid) return { success: false, message: check.reason };
@@ -398,31 +264,31 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
         const distinction = calculateDistinction(payload.level, roundedAvg);
         const now = new Date().toISOString();
 
-        let studentId = payload.id;
-        if (!studentId) {
-          const found = students.find(
+        let targetId = payload.id;
+        if (!targetId) {
+          const existing = students.find(
             (s) =>
               s.full_name === cleanName &&
               s.level === payload.level &&
               s.grade === payload.grade &&
               s.section === payload.section
           );
-          if (found) studentId = found.id;
+          if (existing) targetId = existing.id;
         }
 
-        if (studentId) {
+        if (targetId) {
           setStudents((prev) =>
             prev.map((s) =>
-              s.id === studentId
+              s.id === targetId
                 ? { ...s, full_name: cleanName, level: payload.level, grade: payload.grade, section: payload.section, updated_at: now }
                 : s
             )
           );
         } else {
-          studentId = `stu-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          targetId = `stu-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
           setStudents((prev) => [
             {
-              id: studentId,
+              id: targetId,
               full_name: cleanName,
               level: payload.level,
               grade: payload.grade,
@@ -437,7 +303,10 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
 
         setResults((prev) => {
           const idx = prev.findIndex(
-            (r) => r.student_id === studentId && r.academic_year === payload.academic_year && r.semester === payload.semester
+            (r) =>
+              r.student_id === targetId &&
+              r.academic_year === payload.academic_year &&
+              r.semester === payload.semester
           );
           if (idx > -1) {
             const copy = [...prev];
@@ -447,7 +316,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
           return [
             {
               id: `res-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              student_id: studentId,
+              student_id: targetId,
               academic_year: payload.academic_year,
               semester: payload.semester,
               average: roundedAvg,
@@ -458,13 +327,13 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
           ];
         });
 
-        return { success: true, message: 'تم حفظ بيانات التلميذ والنتيجة بنجاح.' };
+        return { success: true, message: 'تم حفظ بيانات التلميذ بنجاح.' };
       };
 
       const deleteStudent = (id) => {
         setStudents((prev) => prev.filter((s) => s.id !== id));
         setResults((prev) => prev.filter((r) => r.student_id !== id));
-        notify('success', 'تم حذف سجل التلميذ ونتائجه.');
+        notify('success', 'تم حذف السجل نهائياً.');
       };
 
       const exportRowsToExcel = (rows, fileName) => {
@@ -479,12 +348,11 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
           'الطور': r.student.level,
           'المستوى': r.student.grade,
           'القسم': r.student.section,
-          'السنة الدراسية': r.academic_year,
-          'الفصل': r.semester,
           'المعدل': r.average.toFixed(2),
-          'التقدير': r.distinction
+          'التقدير': r.distinction,
+          'الفصل': r.semester,
+          'السنة الدراسية': r.academic_year
         }));
-
         if (window.XLSX) {
           const ws = window.XLSX.utils.json_to_sheet(data);
           ws['!views'] = [{ rightToLeft: true }];
@@ -495,52 +363,53 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
         }
       };
 
-      // --- واجهة تسجيل الدخول ---
       if (!user) {
         return (
           <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-            <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
-              <div className="bg-gradient-to-l from-slate-900 via-teal-900 to-teal-800 text-white p-7 text-center">
-                <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto mb-3 text-2xl font-extrabold text-amber-300">
-                  ★
-                </div>
-                <h1 className="text-2xl font-extrabold">{settings.platformName}</h1>
-                <p className="text-xs text-teal-100 mt-1">{settings.schoolName}</p>
+            <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-2xl space-y-6">
+              <div className="text-center">
+                <h1 className="text-2xl font-extrabold text-slate-900">{settings.platformName}</h1>
+                <p className="text-xs text-slate-500 mt-1">{settings.schoolName}</p>
               </div>
-
-              <form onSubmit={handleLogin} className="p-7 space-y-4">
-                {loginError && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
-                    {loginError}
-                  </div>
-                )}
+              {loginErr && (
+                <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">{loginErr}</div>
+              )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (email.trim().toLowerCase() === ADMIN.email && password === ADMIN.password) {
+                    setUser(ADMIN);
+                    localStorage.setItem('tamayoz_auth_user', JSON.stringify(ADMIN));
+                  } else {
+                    setLoginErr('بيانات الدخول غير صحيحة.');
+                  }
+                }}
+                className="space-y-4"
+              >
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">البريد الإلكتروني الإداري</label>
+                  <label className="block text-xs font-bold mb-1">البريد الإلكتروني</label>
                   <input
                     type="email"
                     dir="ltr"
-                    value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-left outline-none focus:border-teal-700"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm text-left"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">كلمة المرور</label>
+                  <label className="block text-xs font-bold mb-1">كلمة المرور</label>
                   <input
                     type="password"
                     dir="ltr"
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-left outline-none focus:border-teal-700"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm text-left"
                     required
                   />
                 </div>
-                <button
-                  type="submit"
-                  className="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm transition shadow-md"
-                >
-                  دخول إلى المنصة الإدارية
+                <button type="submit" className="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm">
+                  تسجيل الدخول
                 </button>
               </form>
             </div>
@@ -560,14 +429,11 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
       ];
 
       return (
-        <div className="min-h-screen flex bg-slate-100/70 text-slate-800">
-          {/* إشعار عائم */}
+        <div className="min-h-screen flex bg-slate-50 text-slate-900">
           {toast && (
             <div
-              className={`no-print fixed bottom-5 left-5 z-50 px-4 py-3 rounded-2xl shadow-xl text-xs font-bold border ${
-                toast.type === 'success'
-                  ? 'bg-teal-900 text-white border-teal-700'
-                  : 'bg-rose-600 text-white border-rose-500'
+              className={`no-print fixed bottom-5 left-5 z-50 px-4 py-3 rounded-2xl shadow-xl text-xs font-bold text-white ${
+                toast.type === 'error' ? 'bg-rose-600' : 'bg-teal-800'
               }`}
             >
               {toast.message}
@@ -576,86 +442,74 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
 
           {/* الشريط الجانبي المدمج */}
           <aside
-            className={`no-print fixed inset-y-0 right-0 z-40 shrink-0 bg-slate-900 text-slate-200 flex flex-col transition-all duration-200 lg:static lg:translate-x-0 ${
+            className={`no-print fixed inset-y-0 right-0 z-40 bg-slate-900 text-slate-200 flex flex-col transition-all duration-200 shrink-0 lg:static ${
               sidebarCollapsed ? 'w-16' : 'w-56'
-            } ${mobileDrawer ? 'translate-x-0' : 'translate-x-full'}`}
+            } ${mobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}
           >
-            <div className="p-3.5 border-b border-slate-800 flex items-center justify-between gap-2">
+            <div className="p-4 border-b border-slate-800 flex items-center justify-between">
               {!sidebarCollapsed && (
                 <div className="min-w-0">
-                  <div className="font-extrabold text-white text-sm tracking-tight truncate">{settings.platformName}</div>
-                  <div className="text-[10px] text-slate-400 truncate mt-0.5">{settings.schoolName}</div>
+                  <div className="text-base font-extrabold text-teal-400 truncate">{settings.platformName}</div>
+                  <div className="text-[10px] text-slate-400 truncate">{settings.schoolName}</div>
                 </div>
               )}
               <button
                 onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                title={sidebarCollapsed ? 'توسيع القائمة' : 'تصغير القائمة'}
-                className="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold shrink-0 mx-auto"
+                className="hidden lg:inline-flex p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold"
+                title="طي / توسيع القائمة"
               >
                 {sidebarCollapsed ? '«' : '»'}
               </button>
-              <button
-                onClick={() => setMobileDrawer(false)}
-                className="lg:hidden text-slate-400 hover:text-white text-sm font-bold"
-              >
+              <button onClick={() => setMobileOpen(false)} className="lg:hidden p-1 text-slate-400">
                 ✕
               </button>
             </div>
 
-            {!sidebarCollapsed && (
-              <div className="px-3 py-2.5 bg-slate-800/60 border-b border-slate-800 text-[11px] flex items-center justify-between">
-                <span className="text-teal-300 font-bold">{settings.activeYear}</span>
-                <span className="bg-slate-700 text-white px-2 py-0.5 rounded font-semibold">{settings.activeSemester}</span>
-              </div>
-            )}
-
-            <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
-              {menuItems.map((m) => (
+            <nav className="flex-1 p-2.5 space-y-1 overflow-y-auto">
+              {menuItems.map((item) => (
                 <button
-                  key={m.id}
+                  key={item.id}
                   onClick={() => {
-                    setActiveTab(m.id);
-                    setMobileDrawer(false);
+                    setActiveTab(item.id);
+                    setMobileOpen(false);
                   }}
-                  title={m.label}
-                  className={`w-full flex items-center ${
-                    sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3 text-right'
-                  } py-2.5 rounded-xl text-xs font-bold transition ${
-                    activeTab === m.id
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+                    activeTab === item.id
                       ? 'bg-teal-600 text-white shadow-sm'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
-                  <span className="text-sm shrink-0">{m.short}</span>
-                  {!sidebarCollapsed && <span className="truncate">{m.label}</span>}
+                  <span className="text-sm shrink-0">{item.short}</span>
+                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                 </button>
               ))}
             </nav>
 
-            <div className="p-3 border-t border-slate-800 flex items-center justify-between">
-              {!sidebarCollapsed && <span className="text-[11px] text-slate-400 truncate">{user.role}</span>}
+            <div className="p-3 border-t border-slate-800">
               <button
-                onClick={handleLogout}
-                title="تسجيل الخروج"
-                className="text-xs font-bold text-rose-400 hover:text-rose-300 mx-auto"
+                onClick={() => {
+                  setUser(null);
+                  localStorage.removeItem('tamayoz_auth_user');
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-rose-950/60 hover:bg-rose-900 text-rose-200 text-xs font-bold"
               >
-                خروج
+                {sidebarCollapsed ? '🚪' : 'خروج'}
               </button>
             </div>
           </aside>
 
-          {/* المحتوى الرئيسي */}
+          {/* مساحة المحتوى الرئيسية */}
           <div className="flex-1 flex flex-col min-w-0">
             <header className="no-print bg-white border-b border-slate-200 px-4 lg:px-6 py-3 flex items-center justify-between sticky top-0 z-30">
               <div className="flex items-center gap-3">
                 <button
-                  onClick={() => setMobileDrawer(true)}
-                  className="lg:hidden px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold"
+                  onClick={() => setMobileOpen(true)}
+                  className="lg:hidden p-2 rounded-xl border text-xs font-bold"
                 >
-                  ☰ القائمة
+                  ☰
                 </button>
                 <h1 className="text-base font-extrabold text-slate-900">
-                  {menuItems.find((i) => i.id === activeTab)?.label}
+                  {menuItems.find((m) => m.id === activeTab)?.label}
                 </h1>
               </div>
 
@@ -663,7 +517,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
                 <select
                   value={settings.activeYear}
                   onChange={(e) => setSettings({ ...settings, activeYear: e.target.value })}
-                  className="text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 outline-none"
+                  className="px-2.5 py-1.5 rounded-xl border bg-slate-50 text-xs font-bold"
                 >
                   {academicYears.map((y) => (
                     <option key={y} value={y}>{y}</option>
@@ -672,7 +526,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
                 <select
                   value={settings.activeSemester}
                   onChange={(e) => setSettings({ ...settings, activeSemester: e.target.value })}
-                  className="text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 outline-none"
+                  className="px-2.5 py-1.5 rounded-xl border bg-slate-50 text-xs font-bold"
                 >
                   <option value="الفصل الأول">الفصل الأول</option>
                   <option value="الفصل الثاني">الفصل الثاني</option>
@@ -683,7 +537,12 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
 
             <main className="flex-1 p-4 lg:p-6 w-full">
               {activeTab === 'dashboard' && (
-                <DashboardPage stats={dashboardStats} settings={settings} onNavigate={setActiveTab} />
+                <DashboardPage
+                  students={students}
+                  activeTermResults={activeTermResults}
+                  settings={settings}
+                  onNavigate={setActiveTab}
+                />
               )}
               {activeTab === 'students' && (
                 <StudentsPage
@@ -691,7 +550,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
                   results={results}
                   settings={settings}
                   academicYears={academicYears}
-                  onSave={saveStudentWithResult}
+                  onSave={upsertStudentAndResult}
                   onDelete={deleteStudent}
                   onExport={exportRowsToExcel}
                   activeTermResults={activeTermResults}
@@ -707,26 +566,28 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
                 />
               )}
               {activeTab === 'import' && (
-                <BatchImportPage
+                <ImportPage
                   settings={settings}
                   existingStudents={students}
                   importLogs={importLogs}
-                  onCommit={(approved, logItem) => {
+                  onCommit={(rows, log) => {
                     let count = 0;
-                    approved.forEach((row) => {
-                      const res = saveStudentWithResult({
-                        full_name: row.full_name,
-                        level: row.level,
-                        grade: row.grade,
-                        section: row.section,
-                        average: row.average,
-                        academic_year: settings.activeYear,
-                        semester: settings.activeSemester
-                      });
-                      if (res.success) count++;
+                    rows.forEach((r) => {
+                      if (r.isValid && r.average !== null) {
+                        const res = upsertStudentAndResult({
+                          full_name: r.full_name,
+                          level: r.level,
+                          grade: r.grade,
+                          section: r.section,
+                          average: r.average,
+                          academic_year: settings.activeYear,
+                          semester: settings.activeSemester
+                        });
+                        if (res.success) count++;
+                      }
                     });
-                    setImportLogs((prev) => [{ ...logItem, approved_count: count }, ...prev]);
-                    notify('success', `تم اعتماد وحفظ ${count} سجل بنجاح في قاعدة البيانات.`);
+                    setImportLogs((prev) => [{ ...log, approved_count: count }, ...prev]);
+                    notify('success', `تم اعتماد وحفظ ${count} سجل بنجاح.`);
                   }}
                   notify={notify}
                 />
@@ -765,7 +626,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
                     setStudents([]);
                     setResults([]);
                     setImportLogs([]);
-                    notify('success', 'تم تصفير قاعدة البيانات المحلية.');
+                    notify('success', 'تم تصفير قاعدة البيانات.');
                   }}
                 />
               )}
@@ -776,318 +637,364 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
     }
 
     // ============================================================================
-    // 7. الصفحة الأولى: لوحة التحكم الرئيسية
+    // 3. لوحة التحكم الرئيسية (DashboardPage)
     // ============================================================================
-    function DashboardPage({ stats, settings, onNavigate }) {
-      const totalHonors = stats.imtiyaz + stats.tahnia + stats.tashjee + stats.honor;
-      const pct = (n, d) => (d === 0 ? 0 : Math.round((n / d) * 100));
+    function DashboardPage({ students, activeTermResults, settings, onNavigate }) {
+      const counts = {
+        total: students.length,
+        primary: students.filter((s) => s.level === 'ابتدائي').length,
+        middle: students.filter((s) => s.level === 'متوسط').length,
+        secondary: students.filter((s) => s.level === 'ثانوي').length,
+        excellence: activeTermResults.filter((r) => r.distinction === 'امتياز').length,
+        congrats: activeTermResults.filter((r) => r.distinction === 'تهنئة').length,
+        encouragement: activeTermResults.filter((r) => r.distinction === 'تشجيع').length,
+        honor: activeTermResults.filter((r) => r.distinction === 'لوحة الشرف').length
+      };
 
       return (
         <div className="space-y-6">
-          <div className="bg-gradient-to-l from-teal-900 to-slate-900 text-white rounded-3xl p-6 lg:p-8 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-4">
             <div>
-              <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-teal-200 text-xs font-bold mb-2">
-                {settings.activeYear} • {settings.activeSemester}
-              </span>
-              <h2 className="text-2xl font-extrabold">{settings.schoolName}</h2>
-              <p className="text-xs text-slate-300 mt-1">
-                لوحة المتابعة الإحصائية لتوزيع التلاميذ وتصنيفات التفوق عبر الأطوار التعليمية الثلاثة.
+              <h2 className="text-lg font-extrabold text-slate-900">
+                لوحة التحكم — {settings.activeSemester} ({settings.activeYear})
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                متابعة إحصائيات التلاميذ وتوزيع تقديرات التفوق عبر الأطوار الثلاثة.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2.5">
-              <button
-                onClick={() => onNavigate('import')}
-                className="px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold text-xs transition"
-              >
-                + استيراد كشوف PDF / Excel
+            <div className="flex gap-2">
+              <button onClick={() => onNavigate('import')} className="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">
+                استيراد الملفات (Excel / PDF)
               </button>
-              <button
-                onClick={() => onNavigate('honors')}
-                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition"
-              >
-                عرض دليل التميز
+              <button onClick={() => onNavigate('honors')} className="px-4 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold">
+                دليل التميز
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard title="إجمالي التلاميذ" value={stats.total} note="جميع الأطوار المسجلة" />
-            <KpiCard title="الطور الابتدائي" value={stats.primary} note="سلم التقييم من 10.00" />
-            <KpiCard title="الطور المتوسط" value={stats.middle} note="سلم التقييم من 20.00" />
-            <KpiCard title="الطور الثانوي" value={stats.secondary} note="سلم التقييم من 20.00" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard title="تقدير امتياز" value={stats.imtiyaz} note="18.00+ (م/ث) | 9.00+ (إ)" highlight="border-amber-300 bg-amber-50/50" />
-            <KpiCard title="تقدير تهنئة" value={stats.tahnia} note="16.00 - 17.99 | 8.00 - 8.99" highlight="border-teal-300 bg-teal-50/50" />
-            <KpiCard title="تقدير تشجيع" value={stats.tashjee} note="14.00 - 15.99 | 7.00 - 7.99" highlight="border-sky-300 bg-sky-50/50" />
-            <KpiCard title="لوحة الشرف" value={stats.honor} note="13.00 - 13.99 (م/ث)" highlight="border-violet-300 bg-violet-50/50" />
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
-              <h3 className="text-sm font-extrabold text-slate-900 mb-4">توزيع المتفوقين حسب التقدير</h3>
-              {totalHonors === 0 ? (
-                <p className="text-xs text-slate-400 py-8 text-center">لا توجد نتائج مسجلة في هذا الفصل بعد.</p>
-              ) : (
-                <div className="space-y-3.5">
-                  {[
-                    { name: 'امتياز', val: stats.imtiyaz, color: 'bg-amber-500' },
-                    { name: 'تهنئة', val: stats.tahnia, color: 'bg-teal-600' },
-                    { name: 'تشجيع', val: stats.tashjee, color: 'bg-sky-600' },
-                    { name: 'لوحة الشرف', val: stats.honor, color: 'bg-violet-600' }
-                  ].map((b) => (
-                    <div key={b.name}>
-                      <div className="flex justify-between text-xs font-bold mb-1">
-                        <span>{b.name}</span>
-                        <span className="text-slate-500">{b.val} ({pct(b.val, totalHonors)}%)</span>
-                      </div>
-                      <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className={`h-full ${b.color} rounded-full`} style={{ width: `${pct(b.val, totalHonors)}%` }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
-              <h3 className="text-sm font-extrabold text-slate-900 mb-4">الأفواج التربوية والأقسام المسجلة</h3>
-              {stats.sectionsList.length === 0 ? (
-                <p className="text-xs text-slate-400 py-8 text-center">لا توجد أقسام مسجلة حالياً.</p>
-              ) : (
-                <div className="overflow-x-auto max-h-56">
-                  <table className="w-full text-xs text-right">
-                    <thead className="bg-slate-50 text-slate-500 font-bold border-b">
-                      <tr>
-                        <th className="py-2 px-3">الطور</th>
-                        <th className="py-2 px-3">المستوى</th>
-                        <th className="py-2 px-3">القسم</th>
-                        <th className="py-2 px-3">العدد</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {stats.sectionsList.map((sec, idx) => (
-                        <tr key={idx}>
-                          <td className="py-2 px-3">{sec.level}</td>
-                          <td className="py-2 px-3">{sec.grade}</td>
-                          <td className="py-2 px-3 font-mono font-bold text-teal-800">{sec.section}</td>
-                          <td className="py-2 px-3 font-bold">{sec.count}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: 'إجمالي التلاميذ', val: counts.total },
+              { label: 'الطور الابتدائي', val: counts.primary },
+              { label: 'الطور المتوسط', val: counts.middle },
+              { label: 'الطور الثانوي', val: counts.secondary },
+              { label: 'تقدير امتياز', val: counts.excellence },
+              { label: 'تقدير تهنئة', val: counts.congrats },
+              { label: 'تقدير تشجيع', val: counts.encouragement },
+              { label: 'لوحة الشرف', val: counts.honor }
+            ].map((c) => (
+              <div key={c.label} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                <div className="text-xs font-bold text-slate-500">{c.label}</div>
+                <div className="text-2xl font-extrabold text-slate-900 mt-2">{c.val}</div>
+              </div>
+            ))}
           </div>
         </div>
       );
     }
 
-    function KpiCard({ title, value, note, highlight = 'border-slate-200 bg-white' }) {
+    // ============================================================================
+    // 4. صفحة دليل التميز (HonorsPage)
+    // ============================================================================
+    function HonorsPage({ enrichedResults, settings, academicYears, onExport }) {
+      const [yr, setYr] = useState(settings.activeYear);
+      const [sem, setSem] = useState(settings.activeSemester);
+      const [lvl, setLvl] = useState('الكل');
+
+      const honors = useMemo(() => {
+        return enrichedResults
+          .filter((r) => r.academic_year === yr && r.semester === sem && r.distinction !== 'دون تقدير')
+          .filter((r) => lvl === 'الكل' || r.student.level === lvl)
+          .sort((a, b) => b.average - a.average);
+      }, [enrichedResults, yr, sem, lvl]);
+
+      const lists = ['امتياز', 'تهنئة', 'تشجيع', 'لوحة الشرف'];
+
       return (
-        <div className={`rounded-2xl p-5 border shadow-2xs ${highlight}`}>
-          <div className="text-xs font-bold text-slate-500">{title}</div>
-          <div className="text-3xl font-extrabold text-slate-900 my-1.5">{value}</div>
-          <div className="text-[11px] text-slate-500">{note}</div>
+        <div className="space-y-6">
+          <div className="bg-white rounded-3xl p-5 border border-slate-200 flex flex-wrap justify-between items-center gap-3">
+            <div className="flex flex-wrap gap-2">
+              <select value={yr} onChange={(e) => setYr(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
+                {academicYears.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <select value={sem} onChange={(e) => setSem(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
+                <option value="الفصل الأول">الفصل الأول</option>
+                <option value="الفصل الثاني">الفصل الثاني</option>
+                <option value="الفصل الثالث">الفصل الثالث</option>
+              </select>
+              <select value={lvl} onChange={(e) => setLvl(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
+                <option value="الكل">جميع الأطوار</option>
+                <option value="ابتدائي">ابتدائي</option>
+                <option value="متوسط">متوسط</option>
+                <option value="ثانوي">ثانوي</option>
+              </select>
+            </div>
+            <button onClick={() => onExport(honors, 'دليل_التميز')} className="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">
+              تصدير دليل التميز Excel
+            </button>
+          </div>
+
+          {lists.map((cat) => {
+            const items = honors.filter((h) => h.distinction === cat);
+            return (
+              <div key={cat} className="bg-white rounded-3xl border border-slate-200 overflow-hidden">
+                <div className="px-5 py-3.5 bg-slate-50 border-b flex justify-between items-center">
+                  <h3 className="text-base font-extrabold text-slate-900">قائمة {cat}</h3>
+                  <span className="text-xs font-bold text-teal-800">{items.length} تلميذ</span>
+                </div>
+                {items.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-400">لا يوجد تلاميذ في هذه القائمة.</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-base text-right">
+                      <thead className="bg-slate-50 text-xs font-bold text-slate-600 border-b">
+                        <tr>
+                          <th className="py-3 px-4 w-16">الرتبة</th>
+                          <th className="py-3 px-4">اسم ولقب التلميذ</th>
+                          <th className="py-3 px-4">الطور</th>
+                          <th className="py-3 px-4">المستوى</th>
+                          <th className="py-3 px-4">القسم</th>
+                          <th className="py-3 px-4">المعدل</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {items.map((r, i) => (
+                          <tr key={r.id} className="hover:bg-slate-50">
+                            <td className="py-3 px-4 font-extrabold text-slate-500">{i + 1}</td>
+                            <td className="py-3 px-4 font-bold text-slate-900">{r.student.full_name}</td>
+                            <td className="py-3 px-4 text-sm">{r.student.level}</td>
+                            <td className="py-3 px-4 text-sm">{r.student.grade}</td>
+                            <td className="py-3 px-4 font-mono text-sm font-bold">{r.student.section}</td>
+                            <td className="py-3 px-4 font-extrabold text-lg text-teal-800">{r.average.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       );
     }
 
     // ============================================================================
-    // 8. صفحة استيراد الملفات (PDF و Excel) مرتبة تنازلياً
+    // 5. صفحة استيراد الملفات (PDF & Excel — مع دعم الملف الموحد الشامل لجميع الأقسام والأطوار)
     // ============================================================================
-    function BatchImportPage({ settings, existingStudents, importLogs, onCommit, notify }) {
-      const [fallbackLevel, setFallbackLevel] = useState('متوسط');
-      const [fallbackGrade, setFallbackGrade] = useState(ACADEMIC_LEVELS['متوسط'].grades[2]);
-      const [fallbackSection, setFallbackSection] = useState('3AM-02');
-      const [isBusy, setIsBusy] = useState(false);
+    function ImportPage({ settings, existingStudents, importLogs, onCommit, notify }) {
+      const [defaultLevel, setDefaultLevel] = useState('متوسط');
+      const [defaultGrade, setDefaultGrade] = useState(ACADEMIC_LEVELS['متوسط'].grades[2]);
+      const [defaultSection, setDefaultSection] = useState('3AM-02');
+      const [busy, setBusy] = useState(false);
       const [statusMsg, setStatusMsg] = useState('');
       const [reviewRows, setReviewRows] = useState([]);
-      const [uploadedFilesSummary, setUploadedFilesSummary] = useState([]);
-      const fileRef = useRef(null);
+      const [fileNames, setFileNames] = useState([]);
+      const inputRef = useRef(null);
 
-      const parseSpreadsheetFile = async (file, existingBatch) => {
-        const buffer = await file.arrayBuffer();
-        const wb = window.XLSX.read(buffer, { type: 'array' });
-        const metaFromFile = autoDetectFileMetadata('', file.name);
-        let activeLevel = metaFromFile.level || fallbackLevel;
-        let activeGrade = metaFromFile.grade || fallbackGrade;
-        const activeSection = fallbackSection.trim() || '3AM-02';
-
-        const extracted = [];
-        for (const sheetName of wb.SheetNames) {
-          const sheet = wb.Sheets[sheetName];
-          const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-          let nameColIdx = -1;
-          let avgColIdx = -1;
-
-          for (let r = 0; r < Math.min(rows.length, 15); r++) {
-            const rowText = rows[r].map((c) => String(c || '').trim());
-            const joined = rowText.join(' ');
-            const detected = autoDetectFileMetadata(joined, file.name);
-            if (detected.level) activeLevel = detected.level;
-            if (detected.grade) activeGrade = detected.grade;
-
-            rowText.forEach((cell, cIdx) => {
-              if (/لقب|اسم/.test(cell) && nameColIdx === -1) nameColIdx = cIdx;
-              if (/معدل|الفصلي/.test(cell) && avgColIdx === -1) avgColIdx = cIdx;
-            });
-            if (nameColIdx !== -1 && avgColIdx !== -1) break;
-          }
-
-          if (nameColIdx === -1) nameColIdx = 1;
-          if (avgColIdx === -1) avgColIdx = rows[0]?.length ? rows[0].length - 1 : 2;
-
-          for (let r = 0; r < rows.length; r++) {
-            const row = rows[r];
-            if (!row || row.length === 0) continue;
-            const rawName = String(row[nameColIdx] || '').trim();
-            if (!rawName || /لقب|اسم|المجموع|الرتبة/.test(rawName)) continue;
-
-            const cleanName = sanitizeArabicFullName(rawName);
-            if (cleanName.length < 3) continue;
-
-            const avgVal = parseNormalizedAverage(row[avgColIdx]);
-            const rowSec = activeSection;
-            const check = validateAverage(activeLevel, avgVal);
-            const isDup =
-              existingStudents.some((s) => s.full_name === cleanName && s.section === rowSec) ||
-              [...existingBatch, ...extracted].some((x) => x.full_name === cleanName && x.section === rowSec);
-
-            extracted.push({
-              tempId: `xls-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              sourceFile: file.name,
-              full_name: cleanName,
-              averageStr: avgVal !== null ? avgVal.toFixed(2) : '',
-              average: avgVal,
-              level: activeLevel,
-              grade: activeGrade,
-              section: rowSec,
-              distinction: check.valid && avgVal !== null ? calculateDistinction(activeLevel, avgVal) : 'دون تقدير',
-              isValid: check.valid,
-              isDuplicate: isDup,
-              issueMessage: !check.valid ? check.reason : isDup ? 'اسم مكرر' : undefined
-            });
-          }
+      // تحديث القسم في جدول المراجعة تلقائياً عند تغيير القسم الافتراضي يدوياً
+      const handleDefaultSectionChange = (newSec) => {
+        setDefaultSection(newSec);
+        if (reviewRows.length > 0 && newSec.trim()) {
+          setReviewRows((prev) => prev.map((r) => ({ ...r, section: newSec.trim() })));
         }
-        return { rows: extracted, meta: { level: activeLevel, grade: activeGrade, section: activeSection } };
       };
 
-      const parsePdfFile = async (file, existingBatch) => {
-        const buffer = await file.arrayBuffer();
-        const pdfDoc = await window.pdfjsLib.getDocument({ data: buffer }).promise;
-        const extracted = [];
-        let activeLevel = fallbackLevel;
-        let activeGrade = fallbackGrade;
-        const activeSection = fallbackSection.trim() || '3AM-02';
+      const inferLevelAndGradeFromText = (text, fallbackLevel, fallbackGrade) => {
+        const t = String(text || '').trim();
+        let lvl = fallbackLevel;
+        let grd = fallbackGrade;
 
-        for (let p = 1; p <= pdfDoc.numPages; p++) {
-          setStatusMsg(`قراءة الصفحة ${p} من ${pdfDoc.numPages} في ${file.name}...`);
-          const page = await pdfDoc.getPage(p);
-          const content = await page.getTextContent();
-          const fullText = content.items.map((i) => i.str).join(' ');
-          const meta = autoDetectFileMetadata(fullText, file.name);
-          if (meta.level) activeLevel = meta.level;
-          if (meta.grade) activeGrade = meta.grade;
-
-          const linesMap = {};
-          content.items.forEach((item) => {
-            const y = Math.round(item.transform[5] / 5) * 5;
-            if (!linesMap[y]) linesMap[y] = [];
-            linesMap[y].push({ x: item.transform[4], str: item.str });
-          });
-
-          const ys = Object.keys(linesMap).map(Number).sort((a, b) => b - a);
-          ys.forEach((y) => {
-            const lineStr = linesMap[y].sort((a, b) => b.x - a.x).map((i) => i.str).join(' ');
-            const nums = lineStr.match(/\b\d{1,2}[.,]\d{2}\b/g);
-            if (!nums || nums.length === 0) return;
-
-            const cleanName = sanitizeArabicFullName(lineStr);
-            if (cleanName.split(' ').length < 2) return;
-
-            const avgVal = parseNormalizedAverage(nums[nums.length - 1]);
-            const check = validateAverage(activeLevel, avgVal);
-            const isDup =
-              existingStudents.some((s) => s.full_name === cleanName && s.section === activeSection) ||
-              [...existingBatch, ...extracted].some((x) => x.full_name === cleanName && x.section === activeSection);
-
-            extracted.push({
-              tempId: `pdf-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              sourceFile: file.name,
-              full_name: cleanName,
-              averageStr: avgVal !== null ? avgVal.toFixed(2) : '',
-              average: avgVal,
-              level: activeLevel,
-              grade: activeGrade,
-              section: activeSection,
-              distinction: check.valid && avgVal !== null ? calculateDistinction(activeLevel, avgVal) : 'دون تقدير',
-              isValid: check.valid,
-              isDuplicate: isDup,
-              issueMessage: !check.valid ? check.reason : isDup ? 'اسم مكرر' : undefined
-            });
-          });
+        if (/ابتدائي|AP|سنة أولى إ|سنة ثانية إ|سنة ثالثة إ|سنة رابعة إ|سنة خامسة إ/i.test(t)) {
+          lvl = 'ابتدائي';
+          if (/أولى|1/.test(t)) grd = ACADEMIC_LEVELS['ابتدائي'].grades[0];
+          else if (/ثانية|2/.test(t)) grd = ACADEMIC_LEVELS['ابتدائي'].grades[1];
+          else if (/ثالثة|3/.test(t)) grd = ACADEMIC_LEVELS['ابتدائي'].grades[2];
+          else if (/رابعة|4/.test(t)) grd = ACADEMIC_LEVELS['ابتدائي'].grades[3];
+          else if (/خامسة|5/.test(t)) grd = ACADEMIC_LEVELS['ابتدائي'].grades[4];
+          else grd = ACADEMIC_LEVELS['ابتدائي'].grades[0];
+        } else if (/ثانوي|AS|جذع مشترك/i.test(t)) {
+          lvl = 'ثانوي';
+          if (/أولى|1/.test(t)) grd = ACADEMIC_LEVELS['ثانوي'].grades[0];
+          else if (/ثانية|2/.test(t)) grd = ACADEMIC_LEVELS['ثانوي'].grades[1];
+          else if (/ثالثة|3|بكالوريا/.test(t)) grd = ACADEMIC_LEVELS['ثانوي'].grades[2];
+          else grd = ACADEMIC_LEVELS['ثانوي'].grades[0];
+        } else if (/متوسط|AM/i.test(t)) {
+          lvl = 'متوسط';
+          if (/أولى|1/.test(t)) grd = ACADEMIC_LEVELS['متوسط'].grades[0];
+          else if (/ثانية|2/.test(t)) grd = ACADEMIC_LEVELS['متوسط'].grades[1];
+          else if (/ثالثة|3/.test(t)) grd = ACADEMIC_LEVELS['متوسط'].grades[2];
+          else if (/رابعة|4/.test(t)) grd = ACADEMIC_LEVELS['متوسط'].grades[3];
+          else grd = ACADEMIC_LEVELS['متوسط'].grades[0];
         }
-        return { rows: extracted, meta: { level: activeLevel, grade: activeGrade, section: activeSection } };
+        return { level: lvl, grade: grd };
+      };
+
+      const parseExcelFile = async (file) => {
+        const buffer = await file.arrayBuffer();
+        const wb = window.XLSX.read(buffer, { type: 'array' });
+        const extracted = [];
+
+        for (const sheetName of wb.SheetNames) {
+          const sheet = wb.Sheets[sheetName];
+          const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1 });
+          if (!rows || rows.length === 0) continue;
+
+          // البحث عن صف العناوين (Header Row) لتحديد مواقع الأعمدة بدقة
+          let headerIdx = -1;
+          let colMap = { name: -1, avg: -1, section: -1, grade: -1, level: -1 };
+
+          for (let r = 0; r < Math.min(10, rows.length); r++) {
+            const row = rows[r];
+            if (!Array.isArray(row)) continue;
+            row.forEach((cell, cIdx) => {
+              const h = String(cell ?? '').trim();
+              if (/اسم|لقب|التلميذ|المترشح/i.test(h)) colMap.name = cIdx;
+              if (/معدل|نتيجة|المجموع/i.test(h) && !/تقدير|ملاحظة/i.test(h)) colMap.avg = cIdx;
+              if (/قسم|فوج/i.test(h)) colMap.section = cIdx;
+              if (/مستوى|سنة/i.test(h)) colMap.grade = cIdx;
+              if (/طور|مرحلة/i.test(h)) colMap.level = cIdx;
+            });
+            if (colMap.name !== -1 && colMap.avg !== -1) {
+              headerIdx = r;
+              break;
+            }
+          }
+
+          const startRow = headerIdx !== -1 ? headerIdx + 1 : 0;
+          const sheetInferred = inferLevelAndGradeFromText(sheetName, defaultLevel, defaultGrade);
+
+          for (let i = startRow; i < rows.length; i++) {
+            const row = rows[i];
+            if (!Array.isArray(row) || row.length < 2) continue;
+
+            let foundName = '';
+            let foundAvg = null;
+            let rowSection = '';
+            let rowGrade = sheetInferred.grade;
+            let rowLevel = sheetInferred.level;
+
+            if (headerIdx !== -1) {
+              foundName = sanitizeArabicFullName(row[colMap.name]);
+              foundAvg = parseNormalizedAverage(row[colMap.avg]);
+              if (colMap.section !== -1 && row[colMap.section]) {
+                rowSection = String(row[colMap.section]).trim();
+              }
+              if (colMap.level !== -1 && row[colMap.level]) {
+                const inf = inferLevelAndGradeFromText(row[colMap.level], rowLevel, rowGrade);
+                rowLevel = inf.level;
+                rowGrade = inf.grade;
+              }
+              if (colMap.grade !== -1 && row[colMap.grade]) {
+                const gText = String(row[colMap.grade]).trim();
+                const inf = inferLevelAndGradeFromText(gText, rowLevel, gText);
+                rowLevel = inf.level;
+                rowGrade = gText.length >= 4 ? gText : inf.grade;
+              }
+            } else {
+              // استخراج ذكي تلقائي في حال عدم وجود صف عناوين صريح
+              for (const cell of row) {
+                const valStr = String(cell ?? '').trim();
+                if (!valStr) continue;
+                const num = parseNormalizedAverage(valStr);
+                if (num !== null && num >= 0 && num <= 20 && /[.,]/.test(valStr)) {
+                  foundAvg = num;
+                } else if (/^[1-5](?:AP|AM|AS)[-_/ ]?\d{1,2}$/i.test(valStr)) {
+                  rowSection = valStr.toUpperCase();
+                } else if (/ابتدائي|متوسط|ثانوي/.test(valStr)) {
+                  const inf = inferLevelAndGradeFromText(valStr, rowLevel, rowGrade);
+                  rowLevel = inf.level;
+                  rowGrade = inf.grade;
+                } else if (/[\u0621-\u064A]{2,}/.test(valStr)) {
+                  const cleaned = sanitizeArabicFullName(valStr);
+                  if (cleaned.length >= 4 && cleaned.length > foundName.length) {
+                    foundName = cleaned;
+                  }
+                }
+              }
+            }
+
+            if (!rowSection && rowLevel === defaultLevel) {
+              rowSection = defaultSection.trim();
+            } else if (!rowSection) {
+              rowSection = ACADEMIC_LEVELS[rowLevel]?.sections[0] || defaultSection.trim();
+            }
+
+            if (foundName && foundName.length >= 3 && foundAvg !== null) {
+              const check = validateAverage(rowLevel, foundAvg);
+              const isDup = existingStudents.some(
+                (s) => s.full_name === foundName && s.section === rowSection && s.grade === rowGrade
+              );
+              extracted.push({
+                tempId: `xl-${Date.now()}-${Math.random()}`,
+                full_name: foundName,
+                level: rowLevel,
+                grade: rowGrade,
+                section: rowSection,
+                averageStr: foundAvg.toFixed(2),
+                average: foundAvg,
+                distinction: check.valid ? calculateDistinction(rowLevel, foundAvg) : 'دون تقدير',
+                isValid: check.valid,
+                isDuplicate: isDup,
+                issueMessage: !check.valid ? check.reason : isDup ? 'اسم مكرر في نفس القسم' : undefined
+              });
+            }
+          }
+        }
+        return extracted;
       };
 
       const handleFilesUpload = async (e) => {
-        const files = e.target.files;
-        if (!files || files.length === 0) return;
-        setIsBusy(true);
-        let accumulated = [...reviewRows];
-        const fileSummaries = [];
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+
+        setBusy(true);
+        let batch = [...reviewRows];
+        const names = [];
 
         try {
-          for (let i = 0; i < files.length; i++) {
-            const f = files[i];
-            setStatusMsg(`معالجة الملف (${i + 1}/${files.length}): ${f.name}...`);
-            const isExcel = /\.(xlsx|xls|csv)$/i.test(f.name);
-            const res = isExcel
-              ? await parseSpreadsheetFile(f, accumulated)
-              : await parsePdfFile(f, accumulated);
-            accumulated = [...accumulated, ...res.rows];
-            fileSummaries.push({
-              fileName: f.name,
-              count: res.rows.length,
-              level: res.meta.level,
-              grade: res.meta.grade,
-              section: res.meta.section
-            });
+          for (const file of files) {
+            names.push(file.name);
+            setStatusMsg(`جاري استخراج البيانات من: ${file.name}...`);
+            if (file.name.toLowerCase().endsWith('.pdf')) {
+              const rows = await parsePdfFile(file);
+              batch = [...batch, ...rows];
+            } else {
+              const rows = await parseExcelFile(file);
+              batch = [...batch, ...rows];
+            }
           }
 
-          if (accumulated.length === 0) {
-            notify('error', 'تعذر استخراج بيانات صالحة من الملفات المرفوعة.');
+          if (batch.length === 0) {
+            notify('error', 'لم يتم العثور على أسماء ومعدلات صالحة داخل الملف.');
           } else {
-            const sortedBatch = [...accumulated].sort((a, b) => (b.average ?? -1) - (a.average ?? -1));
-            setReviewRows(sortedBatch);
-            setUploadedFilesSummary((prev) => [...prev, ...fileSummaries]);
-            notify('success', `تم استخراج ${sortedBatch.length} سجل وترتيبها تنازلياً حسب المعدل.`);
+            batch.sort((a, b) => (b.average ?? -1) - (a.average ?? -1));
+            setReviewRows(batch);
+            setFileNames((prev) => Array.from(new Set([...prev, ...names])));
+            notify('success', `تم استخراج ${batch.length} سجل بالقسم ${defaultSection} وترتيبها تنازلياً.`);
           }
         } catch (err) {
           console.error(err);
-          notify('error', 'حدث خطأ أثناء قراءة الملفات.');
+          notify('error', 'حدث خطأ أثناء قراءة الملف.');
         } finally {
-          setIsBusy(false);
+          setBusy(false);
           setStatusMsg('');
-          if (fileRef.current) fileRef.current.value = '';
+          if (inputRef.current) inputRef.current.value = '';
         }
       };
 
       const updateRow = (tempId, field, value) => {
         setReviewRows((prev) => {
-          const updated = prev.map((row) => {
-            if (row.tempId !== tempId) return row;
-            const next = { ...row, [field]: value };
+          const updated = prev.map((r) => {
+            if (r.tempId !== tempId) return r;
+            const next = { ...r, [field]: value };
             if (field === 'averageStr' || field === 'level') {
               const num = parseNormalizedAverage(next.averageStr);
               next.average = num;
               const check = validateAverage(next.level, num);
               next.isValid = check.valid;
               next.distinction = check.valid && num !== null ? calculateDistinction(next.level, num) : 'دون تقدير';
-              next.issueMessage = !check.valid ? check.reason : next.isDuplicate ? 'اسم مكرر' : undefined;
+              next.issueMessage = !check.valid ? check.reason : undefined;
             }
             return next;
           });
@@ -1097,48 +1004,27 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
         });
       };
 
-      const handleApprove = () => {
-        const valid = reviewRows.filter((r) => r.isValid && r.average !== null);
-        if (valid.length === 0) {
-          notify('error', 'لا توجد سجلات صالحة للحفظ.');
-          return;
-        }
-        onCommit(valid, {
-          id: `log-${Date.now()}`,
-          file_name: uploadedFilesSummary.map((f) => f.fileName).join(' ، '),
-          import_date: new Date().toISOString(),
-          extracted_count: reviewRows.length,
-          approved_count: valid.length,
-          review_needed_count: reviewRows.length - valid.length,
-          academic_year: settings.activeYear,
-          semester: settings.activeSemester
-        });
-        setReviewRows([]);
-        setUploadedFilesSummary([]);
-      };
-
       return (
         <div className="space-y-6">
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900">استيراد كشوف النتائج (PDF و Excel) دفعة واحدة</h2>
+              <h2 className="text-lg font-extrabold text-slate-900">استيراد كشوف النتائج (PDF / Excel)</h2>
               <p className="text-xs text-slate-500 mt-1">
-                يمكنك رفع ملفات PDF أو جداول Excel (.xlsx / .csv) وسيقوم النظام باستخراج الأسماء وترتيب المعدلات من الأكبر إلى الأصغر تلقائياً.
+                تُضبط خانة القسم تلقائياً حسب رمز القسم الافتراضي الذي تدخله أدناه عند الرفع.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">الطور الافتراضي</label>
+                <label className="block text-xs font-bold mb-1">الطور التعليمي</label>
                 <select
-                  value={fallbackLevel}
+                  value={defaultLevel}
                   onChange={(e) => {
                     const l = e.target.value;
-                    setFallbackLevel(l);
-                    setFallbackGrade(ACADEMIC_LEVELS[l].grades[0]);
-                    setFallbackSection(ACADEMIC_LEVELS[l].sections[0]);
+                    setDefaultLevel(l);
+                    setDefaultGrade(ACADEMIC_LEVELS[l].grades[0]);
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold outline-none"
+                  className="w-full px-3 py-2 rounded-xl border bg-white text-xs font-bold"
                 >
                   <option value="ابتدائي">ابتدائي</option>
                   <option value="متوسط">متوسط</option>
@@ -1146,48 +1032,51 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">المستوى الافتراضي</label>
+                <label className="block text-xs font-bold mb-1">المستوى الدراسي</label>
                 <select
-                  value={fallbackGrade}
-                  onChange={(e) => setFallbackGrade(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold outline-none"
+                  value={defaultGrade}
+                  onChange={(e) => setDefaultGrade(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border bg-white text-xs font-bold"
                 >
-                  {ACADEMIC_LEVELS[fallbackLevel].grades.map((g) => (
+                  {ACADEMIC_LEVELS[defaultLevel].grades.map((g) => (
                     <option key={g} value={g}>{g}</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">القسم الافتراضي</label>
+                <label className="block text-xs font-bold mb-1">القسم الافتراضي (يُعتمد لجميع السجلات المرفوعة)</label>
                 <input
                   type="text"
-                  value={fallbackSection}
-                  onChange={(e) => setFallbackSection(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold outline-none"
+                  value={defaultSection}
+                  onChange={(e) => handleDefaultSectionChange(e.target.value)}
+                  placeholder="مثال: 3AM-02"
+                  className="w-full px-3 py-2 rounded-xl border bg-white text-xs font-bold"
                 />
               </div>
             </div>
 
             <div
-              onClick={() => !isBusy && fileRef.current?.click()}
-              className="border-2 border-dashed border-slate-300 hover:border-teal-600 rounded-3xl p-8 text-center cursor-pointer transition bg-slate-50/40"
+              onClick={() => !busy && inputRef.current?.click()}
+              className="border-2 border-dashed border-slate-300 hover:border-teal-600 rounded-2xl p-8 text-center cursor-pointer transition bg-slate-50/40"
             >
               <input
-                ref={fileRef}
+                ref={inputRef}
                 type="file"
                 accept=".pdf,.xlsx,.xls,.csv"
                 multiple
                 onChange={handleFilesUpload}
                 className="hidden"
               />
-              {isBusy ? (
-                <div className="text-sm font-extrabold text-teal-800">{statusMsg}</div>
+              {busy ? (
+                <div className="text-sm font-bold text-teal-800">{statusMsg}</div>
               ) : (
                 <div>
-                  <div className="text-sm font-extrabold text-slate-900">
-                    اضغط هنا لاختيار ملفات PDF أو Excel (.xlsx) دفعة واحدة
+                  <div className="text-base font-extrabold text-slate-800">
+                    اضغط هنا لاختيار ملفات Excel (.xlsx) أو PDF دفعة واحدة
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">يتم عرض البيانات مرتبة من أعلى معدل إلى أدنى معدل للمراجعة قبل الحفظ</p>
+                  <div className="text-xs text-slate-500 mt-1">
+                    سيتم ربط جميع التلاميذ المستخرجين بالقسم ({defaultSection}) وترتيبهم من الأكبر إلى الأصغر.
+                  </div>
                 </div>
               )}
             </div>
@@ -1195,20 +1084,33 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
 
           {reviewRows.length > 0 && (
             <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="p-5 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-4 bg-amber-50 border-b border-amber-200 flex flex-wrap justify-between items-center gap-3">
                 <div className="text-sm font-extrabold text-slate-900">
-                  جدول مراجعة البيانات المستخرجة ({reviewRows.length} تلميذ — مرتبة تنازلياً)
+                  مراجعة البيانات المستخرجة ({reviewRows.length} تلميذ — القسم: {defaultSection})
                 </div>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => { setReviewRows([]); setUploadedFilesSummary([]); }}
-                    className="px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700"
+                    onClick={() => { setReviewRows([]); setFileNames([]); }}
+                    className="px-4 py-2 rounded-xl bg-white border text-xs font-bold"
                   >
-                    تفريغ
+                    إلغاء
                   </button>
                   <button
-                    onClick={handleApprove}
-                    className="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold"
+                    onClick={() => {
+                      onCommit(reviewRows, {
+                        id: `log-${Date.now()}`,
+                        file_name: fileNames.join(' ، '),
+                        import_date: new Date().toISOString(),
+                        extracted_count: reviewRows.length,
+                        approved_count: reviewRows.filter((r) => r.isValid).length,
+                        review_needed_count: reviewRows.filter((r) => !r.isValid || r.isDuplicate).length,
+                        academic_year: settings.activeYear,
+                        semester: settings.activeSemester
+                      });
+                      setReviewRows([]);
+                      setFileNames([]);
+                    }}
+                    className="px-5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold"
                   >
                     اعتماد البيانات وحفظها نهائياً
                   </button>
@@ -1216,52 +1118,76 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-right">
-                  <thead className="bg-slate-50 text-slate-600 font-bold border-b">
+                <table className="w-full text-base text-right">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 border-b">
                     <tr>
-                      <th className="py-3 px-3">الرتبة</th>
-                      <th className="py-3 px-3">اسم ولقب التلميذ</th>
-                      <th className="py-3 px-3">القسم</th>
-                      <th className="py-3 px-3">المعدل</th>
-                      <th className="py-3 px-3">التقدير الآلي</th>
-                      <th className="py-3 px-3">حذف</th>
+                      <th className="py-3 px-4">#</th>
+                      <th className="py-3 px-4">اسم ولقب التلميذ</th>
+                      <th className="py-3 px-4">الطور</th>
+                      <th className="py-3 px-4">المستوى</th>
+                      <th className="py-3 px-4">القسم</th>
+                      <th className="py-3 px-4">المعدل</th>
+                      <th className="py-3 px-4">التقدير الآلي</th>
+                      <th className="py-3 px-4">حذف</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     {reviewRows.map((row, idx) => (
-                      <tr key={row.tempId} className={!row.isValid ? 'bg-rose-50' : ''}>
-                        <td className="py-2 px-3 font-extrabold text-slate-500">{idx + 1}</td>
-                        <td className="py-2 px-3">
+                      <tr key={row.tempId} className={`hover:bg-slate-50 ${!row.isValid ? 'bg-rose-50/60' : ''}`}>
+                        <td className="py-2.5 px-4 font-bold text-slate-500">{idx + 1}</td>
+                        <td className="py-2.5 px-4">
                           <input
                             type="text"
                             value={row.full_name}
                             onChange={(e) => updateRow(row.tempId, 'full_name', e.target.value)}
-                            className="w-full min-w-[180px] px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold bg-white"
+                            className="w-full min-w-[180px] px-3 py-1.5 rounded-xl border text-sm font-bold"
+                          />
+                          {row.issueMessage && (
+                            <div className="text-[11px] font-bold text-rose-600 mt-0.5">{row.issueMessage}</div>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <select
+                            value={row.level}
+                            onChange={(e) => updateRow(row.tempId, 'level', e.target.value)}
+                            className="px-2.5 py-1.5 rounded-xl border text-xs font-bold bg-white"
+                          >
+                            <option value="ابتدائي">ابتدائي</option>
+                            <option value="متوسط">متوسط</option>
+                            <option value="ثانوي">ثانوي</option>
+                          </select>
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <input
+                            type="text"
+                            value={row.grade}
+                            onChange={(e) => updateRow(row.tempId, 'grade', e.target.value)}
+                            className="w-36 px-2.5 py-1.5 rounded-xl border text-xs font-bold"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-2.5 px-4">
                           <input
                             type="text"
                             value={row.section}
                             onChange={(e) => updateRow(row.tempId, 'section', e.target.value)}
-                            className="w-24 px-2 py-1.5 rounded-lg border border-slate-300 font-mono bg-white"
+                            className="w-28 px-3 py-1.5 rounded-xl border text-sm font-mono font-bold"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-2.5 px-4">
                           <input
                             type="text"
                             value={row.averageStr}
                             onChange={(e) => updateRow(row.tempId, 'averageStr', e.target.value)}
-                            className="w-20 px-2 py-1.5 rounded-lg border border-slate-300 font-extrabold text-center bg-white"
+                            className="w-24 px-3 py-1.5 rounded-xl border text-sm font-extrabold text-center"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-2.5 px-4">
                           <DistinctionPill distinction={row.distinction} />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-2.5 px-4">
                           <button
-                            onClick={() => setReviewRows((prev) => prev.filter((r) => r.tempId !== row.tempId))}
-                            className="text-rose-600 font-bold"
+                            onClick={() => setReviewRows((p) => p.filter((x) => x.tempId !== row.tempId))}
+                            className="text-rose-600 text-sm font-bold"
                           >
                             ✕
                           </button>
@@ -1274,39 +1200,132 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
             </div>
           )}
 
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5">
-            <h3 className="text-sm font-extrabold text-slate-900 mb-3">سجل عمليات الاستيراد السابقة</h3>
-            {importLogs.length === 0 ? (
-              <p className="text-xs text-slate-400">لا توجد عمليات استيراد مسجلة بعد.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-right">
-                  <thead className="bg-slate-50 font-bold border-b">
-                    <tr>
-                      <th className="py-2 px-3">الملفات</th>
-                      <th className="py-2 px-3">التاريخ</th>
-                      <th className="py-2 px-3">المعتمدة</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {importLogs.map((l) => (
-                      <tr key={l.id}>
-                        <td className="py-2 px-3 font-bold">{l.file_name}</td>
-                        <td className="py-2 px-3 text-slate-500">{new Date(l.import_date).toLocaleString('ar-DZ')}</td>
-                        <td className="py-2 px-3 font-bold text-teal-700">{l.approved_count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {importLogs.length > 0 && (
+            <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm">
+              <h3 className="text-sm font-extrabold mb-3">سجل عمليات الاستيراد السابقة</h3>
+              <div className="space-y-2 text-xs">
+                {importLogs.map((l) => (
+                  <div key={l.id} className="p-3 rounded-xl bg-slate-50 border flex justify-between">
+                    <span className="font-bold">{l.file_name}</span>
+                    <span>المعتمدة: {l.approved_count} | {l.academic_year} ({l.semester})</span>
+                  </div>
+                ))}
               </div>
-            )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 6. صفحة البحث والتصفية المتزامن (SearchPage)
+    // ============================================================================
+    function SearchPage({ enrichedResults, academicYears, onExport }) {
+      const [qName, setQName] = useState('');
+      const [qLevel, setQLevel] = useState('الكل');
+      const [qGrade, setQGrade] = useState('الكل');
+      const [qSection, setQSection] = useState('');
+      const [qDist, setQDist] = useState('الكل');
+      const [qMin, setQMin] = useState('');
+      const [qMax, setQMax] = useState('');
+      const [qYear, setQYear] = useState('الكل');
+      const [qSem, setQSem] = useState('الكل');
+
+      const filtered = useMemo(() => {
+        const minV = qMin !== '' ? parseFloat(qMin) : null;
+        const maxV = qMax !== '' ? parseFloat(qMax) : null;
+        return enrichedResults
+          .filter((r) => {
+            if (qName && !r.student.full_name.includes(qName.trim())) return false;
+            if (qLevel !== 'الكل' && r.student.level !== qLevel) return false;
+            if (qGrade !== 'الكل' && r.student.grade !== qGrade) return false;
+            if (qSection && !r.student.section.toLowerCase().includes(qSection.trim().toLowerCase())) return false;
+            if (qDist !== 'الكل' && r.distinction !== qDist) return false;
+            if (minV !== null && !isNaN(minV) && r.average < minV) return false;
+            if (maxV !== null && !isNaN(maxV) && r.average > maxV) return false;
+            if (qYear !== 'الكل' && r.academic_year !== qYear) return false;
+            if (qSem !== 'الكل' && r.semester !== qSem) return false;
+            return true;
+          })
+          .sort((a, b) => b.average - a.average);
+      }, [enrichedResults, qName, qLevel, qGrade, qSection, qDist, qMin, qMax, qYear, qSem]);
+
+      return (
+        <div className="space-y-6">
+          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-extrabold">البحث والتصفية المتقدمة</h2>
+              <button
+                onClick={() => onExport(filtered, 'نتائج_البحث')}
+                className="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold"
+              >
+                تصدير ({filtered.length})
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <input type="text" value={qName} onChange={(e) => setQName(e.target.value)} placeholder="اسم التلميذ..." className="px-3 py-2 rounded-xl border text-sm" />
+              <select value={qLevel} onChange={(e) => setQLevel(e.target.value)} className="px-3 py-2 rounded-xl border text-sm">
+                <option value="الكل">جميع الأطوار</option>
+                <option value="ابتدائي">ابتدائي</option>
+                <option value="متوسط">متوسط</option>
+                <option value="ثانوي">ثانوي</option>
+              </select>
+              <input type="text" value={qSection} onChange={(e) => setQSection(e.target.value)} placeholder="القسم (3AM-02)..." className="px-3 py-2 rounded-xl border text-sm" />
+              <select value={qDist} onChange={(e) => setQDist(e.target.value)} className="px-3 py-2 rounded-xl border text-sm">
+                <option value="الكل">جميع التقديرات</option>
+                <option value="امتياز">امتياز</option>
+                <option value="تهنئة">تهنئة</option>
+                <option value="تشجيع">تشجيع</option>
+                <option value="لوحة الشرف">لوحة الشرف</option>
+                <option value="دون تقدير">دون تقدير</option>
+              </select>
+              <input type="number" step="0.01" value={qMin} onChange={(e) => setQMin(e.target.value)} placeholder="المعدل الأدنى" className="px-3 py-2 rounded-xl border text-sm" />
+              <input type="number" step="0.01" value={qMax} onChange={(e) => setQMax(e.target.value)} placeholder="المعدل الأعلى" className="px-3 py-2 rounded-xl border text-sm" />
+              <select value={qYear} onChange={(e) => setQYear(e.target.value)} className="px-3 py-2 rounded-xl border text-sm">
+                <option value="الكل">جميع السنوات</option>
+                {academicYears.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <select value={qSem} onChange={(e) => setQSem(e.target.value)} className="px-3 py-2 rounded-xl border text-sm">
+                <option value="الكل">جميع الفصول</option>
+                <option value="الفصل الأول">الفصل الأول</option>
+                <option value="الفصل الثاني">الفصل الثاني</option>
+                <option value="الفصل الثالث">الفصل الثالث</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-3xl border border-slate-200 overflow-x-auto">
+            <table className="w-full text-base text-right">
+              <thead className="bg-slate-50 text-sm font-bold text-slate-600 border-b">
+                <tr>
+                  <th className="py-3 px-4">#</th>
+                  <th className="py-3 px-4">اسم ولقب التلميذ</th>
+                  <th className="py-3 px-4">الطور</th>
+                  <th className="py-3 px-4">القسم</th>
+                  <th className="py-3 px-4">المعدل</th>
+                  <th className="py-3 px-4">التقدير</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {filtered.map((r, i) => (
+                  <tr key={r.id} className="hover:bg-slate-50">
+                    <td className="py-3 px-4 font-bold text-slate-500">{i + 1}</td>
+                    <td className="py-3 px-4 font-bold text-slate-900">{r.student.full_name}</td>
+                    <td className="py-3 px-4 text-sm">{r.student.level}</td>
+                    <td className="py-3 px-4 font-mono text-sm font-bold">{r.student.section}</td>
+                    <td className="py-3 px-4 font-extrabold text-lg text-teal-800">{r.average.toFixed(2)}</td>
+                    <td className="py-3 px-4"><DistinctionPill distinction={r.distinction} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       );
     }
 
     // ============================================================================
-    // 9. صفحة إدارة جميع التلاميذ (CRUD — مرتبة تنازلياً من الأكبر إلى الأصغر)
+    // 7. صفحة إدارة جميع التلاميذ (CRUD — مقسمة حسب الطور ومرتبة تنازلياً بخط أكبر)
     // ============================================================================
     function StudentsPage({ students, results, settings, academicYears, onSave, onDelete, onExport, activeTermResults, notify }) {
       const [openModal, setOpenModal] = useState(false);
@@ -1318,6 +1337,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
       const [average, setAverage] = useState('');
       const [year, setYear] = useState(settings.activeYear);
       const [semester, setSemester] = useState(settings.activeSemester);
+      const [selectedLevelTab, setSelectedLevelTab] = useState('الكل');
 
       const sortedStudents = useMemo(() => {
         return [...students].sort((a, b) => {
@@ -1332,6 +1352,8 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
           return avgB - avgA;
         });
       }, [students, results, settings.activeYear, settings.activeSemester]);
+
+      const levelsToDisplay = selectedLevelTab === 'الكل' ? ['ابتدائي', 'متوسط', 'ثانوي'] : [selectedLevelTab];
 
       const openNew = () => {
         setEditId(undefined);
@@ -1386,91 +1408,128 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
       };
 
       return (
-        <div className="space-y-5">
-          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-6">
+          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900">إدارة التلاميذ والنتائج (مرتبة تنازلياً حسب المعدل)</h2>
-              <p className="text-xs text-slate-500">إضافة، تعديل، أو حذف السجلات مع الحفاظ على تاريخ الفصول والسنوات.</p>
+              <h2 className="text-xl font-extrabold text-slate-900">إدارة التلاميذ والنتائج حسب الطور التعليمي</h2>
+              <p className="text-sm text-slate-500 mt-0.5">مرتبة تنازلياً من أعلى معدل إلى أدنى معدل مع الحفاظ على جميع السجلات.</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                {['الكل', 'ابتدائي', 'متوسط', 'ثانوي'].map((lvl) => (
+                  <button
+                    key={lvl}
+                    onClick={() => setSelectedLevelTab(lvl)}
+                    className={`px-3.5 py-1.5 rounded-lg text-sm font-bold transition ${
+                      selectedLevelTab === lvl ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
+                    }`}
+                  >
+                    {lvl === 'الكل' ? 'جميع الأطوار' : `طور ${lvl}`}
+                  </button>
+                ))}
+              </div>
               <button
                 onClick={() => onExport(activeTermResults, 'قائمة_التلاميذ')}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-800"
               >
                 تصدير Excel
               </button>
               <button
                 onClick={openNew}
-                className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold"
               >
                 + إضافة تلميذ
               </button>
             </div>
           </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            {sortedStudents.length === 0 ? (
-              <div className="p-12 text-center text-xs text-slate-400">قاعدة البيانات فارغة حالياً.</div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-right">
-                  <thead className="bg-slate-50 text-xs font-bold text-slate-500 border-b">
-                    <tr>
-                      <th className="py-3.5 px-4 w-14">الرتبة</th>
-                      <th className="py-3.5 px-4">اسم ولقب التلميذ</th>
-                      <th className="py-3.5 px-4">الطور</th>
-                      <th className="py-3.5 px-4">المستوى</th>
-                      <th className="py-3.5 px-4">القسم</th>
-                      <th className="py-3.5 px-4">المعدل</th>
-                      <th className="py-3.5 px-4">التقدير</th>
-                      <th className="py-3.5 px-4">إجراءات</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {sortedStudents.map((s, idx) => {
-                      const r = results.find(
-                        (x) => x.student_id === s.id && x.academic_year === settings.activeYear && x.semester === settings.activeSemester
-                      );
-                      return (
-                        <tr key={s.id} className="hover:bg-slate-50">
-                          <td className="py-3 px-4 font-extrabold text-slate-500">{idx + 1}</td>
-                          <td className="py-3 px-4 font-bold">{s.full_name}</td>
-                          <td className="py-3 px-4 text-xs">{s.level}</td>
-                          <td className="py-3 px-4 text-xs">{s.grade}</td>
-                          <td className="py-3 px-4 font-mono text-xs font-bold">{s.section}</td>
-                          <td className="py-3 px-4 font-extrabold text-teal-800">{r ? r.average.toFixed(2) : '—'}</td>
-                          <td className="py-3 px-4">{r ? <DistinctionPill distinction={r.distinction} /> : '—'}</td>
-                          <td className="py-3 px-4 flex gap-3">
-                            <button onClick={() => openEdit(s)} className="text-xs font-bold text-teal-700 hover:underline">تعديل</button>
-                            <button onClick={() => onDelete(s.id)} className="text-xs font-bold text-rose-600 hover:underline">حذف</button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+          {sortedStudents.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-sm text-slate-400">
+              قاعدة البيانات فارغة حالياً.
+            </div>
+          ) : (
+            levelsToDisplay.map((lvlName) => {
+              const levelStudents = sortedStudents.filter((s) => s.level === lvlName);
+              if (selectedLevelTab === 'الكل' && levelStudents.length === 0) return null;
+
+              const badgeColors = {
+                'ابتدائي': 'border-t-4 border-t-sky-600',
+                'متوسط': 'border-t-4 border-t-teal-600',
+                'ثانوي': 'border-t-4 border-t-indigo-600'
+              };
+
+              return (
+                <div key={lvlName} className={`bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden ${badgeColors[lvlName] || ''}`}>
+                  <div className="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
+                    <h3 className="text-lg font-extrabold text-slate-900">قائمة تلاميذ الطور {lvlName}</h3>
+                    <span className="px-3.5 py-1 rounded-full bg-teal-50 text-teal-900 border border-teal-200 text-sm font-extrabold">
+                      {levelStudents.length} تلميذ
+                    </span>
+                  </div>
+
+                  {levelStudents.length === 0 ? (
+                    <div className="p-8 text-center text-sm text-slate-400">لا يوجد تلاميذ مسجلون في الطور {lvlName}.</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-base text-right">
+                        <thead className="bg-slate-50 text-sm font-bold text-slate-600 border-b">
+                          <tr>
+                            <th className="py-3.5 px-4 w-16">الرتبة</th>
+                            <th className="py-3.5 px-4">اسم ولقب التلميذ</th>
+                            <th className="py-3.5 px-4">المستوى</th>
+                            <th className="py-3.5 px-4">القسم</th>
+                            <th className="py-3.5 px-4">المعدل</th>
+                            <th className="py-3.5 px-4">التقدير</th>
+                            <th className="py-3.5 px-4">إجراءات</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {levelStudents.map((s, idx) => {
+                            const r = results.find(
+                              (x) => x.student_id === s.id && x.academic_year === settings.activeYear && x.semester === settings.activeSemester
+                            );
+                            return (
+                              <tr key={s.id} className="hover:bg-slate-50">
+                                <td className="py-3.5 px-4 font-extrabold text-slate-500">{idx + 1}</td>
+                                <td className="py-3.5 px-4 font-bold text-slate-900">{s.full_name}</td>
+                                <td className="py-3.5 px-4 text-sm text-slate-700">{s.grade}</td>
+                                <td className="py-3.5 px-4 font-mono text-sm font-bold text-slate-800">{s.section}</td>
+                                <td className="py-3.5 px-4 font-extrabold text-lg text-teal-800">{r ? r.average.toFixed(2) : '—'}</td>
+                                <td className="py-3.5 px-4">{r ? <DistinctionPill distinction={r.distinction} /> : '—'}</td>
+                                <td className="py-3.5 px-4 flex gap-3">
+                                  <button onClick={() => openEdit(s)} className="text-sm font-bold text-teal-700 hover:underline">تعديل</button>
+                                  <button onClick={() => onDelete(s.id)} className="text-sm font-bold text-rose-600 hover:underline">حذف</button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
 
           {openModal && (
             <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
               <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-                <h3 className="text-base font-extrabold">{editId ? 'تعديل بيانات التلميذ' : 'إضافة تلميذ جديد'}</h3>
+                <h3 className="text-lg font-extrabold">{editId ? 'تعديل بيانات التلميذ' : 'إضافة تلميذ جديد'}</h3>
                 <form onSubmit={submitForm} className="space-y-3">
                   <div>
-                    <label className="block text-xs font-bold mb-1">اسم ولقب التلميذ</label>
+                    <label className="block text-sm font-bold mb-1">اسم ولقب التلميذ</label>
                     <input
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border text-xs font-bold"
+                      className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-bold"
                       required
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-bold mb-1">الطور</label>
+                      <label className="block text-sm font-bold mb-1">الطور</label>
                       <select
                         value={level}
                         onChange={(e) => {
@@ -1478,7 +1537,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
                           setLevel(l);
                           setGrade(ACADEMIC_LEVELS[l].grades[0]);
                         }}
-                        className="w-full px-3 py-2 rounded-xl border text-xs"
+                        className="w-full px-3 py-2.5 rounded-xl border text-sm"
                       >
                         <option value="ابتدائي">ابتدائي</option>
                         <option value="متوسط">متوسط</option>
@@ -1486,8 +1545,8 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">المستوى</label>
-                      <select value={grade} onChange={(e) => setGrade(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-xs">
+                      <label className="block text-sm font-bold mb-1">المستوى</label>
+                      <select value={grade} onChange={(e) => setGrade(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm">
                         {ACADEMIC_LEVELS[level].grades.map((g) => (
                           <option key={g} value={g}>{g}</option>
                         ))}
@@ -1496,17 +1555,17 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-bold mb-1">القسم</label>
-                      <input type="text" value={section} onChange={(e) => setSection(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-xs" required />
+                      <label className="block text-sm font-bold mb-1">القسم</label>
+                      <input type="text" value={section} onChange={(e) => setSection(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border text-sm" required />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">المعدل</label>
-                      <input type="number" step="0.01" value={average} onChange={(e) => setAverage(e.target.value)} className="w-full px-3 py-2 rounded-xl border text-xs font-bold" required />
+                      <label className="block text-sm font-bold mb-1">المعدل</label>
+                      <input type="number" step="0.01" value={average} onChange={(e) => setAverage(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm font-bold" required />
                     </div>
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
-                    <button type="button" onClick={() => setOpenModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600">إلغاء</button>
-                    <button type="submit" className="px-5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">حفظ</button>
+                    <button type="button" onClick={() => setOpenModal(false)} className="px-4 py-2 rounded-xl text-sm font-bold text-slate-600">إلغاء</button>
+                    <button type="submit" className="px-5 py-2 rounded-xl bg-teal-700 text-white text-sm font-bold">حفظ</button>
                   </div>
                 </form>
               </div>
@@ -1517,203 +1576,107 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
     }
 
     // ============================================================================
-    // 10. صفحة دليل التميز (4 قوائم مرتبة تنازلياً)
+    // 8. صفحة التقارير والطباعة (مقسمة حسب الطور ومرتبة تنازلياً بخط أكبر)
     // ============================================================================
-    function HonorsPage({ enrichedResults, settings, academicYears, onExport }) {
+    function ReportsPage({ enrichedResults, settings, academicYears, onExport }) {
       const [yr, setYr] = useState(settings.activeYear);
       const [sem, setSem] = useState(settings.activeSemester);
-      const [lvl, setLvl] = useState('الكل');
+      const [selectedLevel, setSelectedLevel] = useState('الكل');
 
-      const honors = useMemo(() => {
+      const list = useMemo(() => {
         return enrichedResults
-          .filter((r) => r.academic_year === yr && r.semester === sem && r.distinction !== 'دون تقدير')
-          .filter((r) => lvl === 'الكل' || r.student.level === lvl)
+          .filter((r) => r.academic_year === yr && r.semester === sem)
+          .filter((r) => selectedLevel === 'الكل' || r.student.level === selectedLevel)
           .sort((a, b) => b.average - a.average);
-      }, [enrichedResults, yr, sem, lvl]);
+      }, [enrichedResults, yr, sem, selectedLevel]);
 
-      const groups = [
-        { key: 'امتياز', title: 'قائمة الامتياز', border: 'border-t-4 border-t-amber-500' },
-        { key: 'تهنئة', title: 'قائمة التهنئة', border: 'border-t-4 border-t-teal-600' },
-        { key: 'تشجيع', title: 'قائمة التشجيع', border: 'border-t-4 border-t-sky-600' },
-        { key: 'لوحة الشرف', title: 'قائمة لوحة الشرف', border: 'border-t-4 border-t-violet-600' }
-      ];
+      const reportLevels = selectedLevel === 'الكل' ? ['ابتدائي', 'متوسط', 'ثانوي'] : [selectedLevel];
 
       return (
-        <div className="space-y-6 print-area">
-          <div className="no-print bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-6">
+          <div className="no-print bg-white rounded-3xl p-5 border border-slate-200 flex flex-wrap justify-between items-center gap-3">
             <div className="flex flex-wrap gap-2">
-              <select value={yr} onChange={(e) => setYr(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
+              <select value={yr} onChange={(e) => setYr(e.target.value)} className="px-3.5 py-2 rounded-xl border text-sm font-bold">
                 {academicYears.map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
-              <select value={sem} onChange={(e) => setSem(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
+              <select value={sem} onChange={(e) => setSem(e.target.value)} className="px-3.5 py-2 rounded-xl border text-sm font-bold">
                 <option value="الفصل الأول">الفصل الأول</option>
                 <option value="الفصل الثاني">الفصل الثاني</option>
                 <option value="الفصل الثالث">الفصل الثالث</option>
               </select>
-              <select value={lvl} onChange={(e) => setLvl(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
-                <option value="الكل">جميع الأطوار</option>
-                <option value="ابتدائي">ابتدائي</option>
-                <option value="متوسط">متوسط</option>
-                <option value="ثانوي">ثانوي</option>
+              <select value={selectedLevel} onChange={(e) => setSelectedLevel(e.target.value)} className="px-3.5 py-2 rounded-xl border text-sm font-bold bg-slate-50">
+                <option value="الكل">جميع الأطوار (مقسمة)</option>
+                <option value="ابتدائي">الطور الابتدائي</option>
+                <option value="متوسط">الطور المتوسط</option>
+                <option value="ثانوي">الطور الثانوي</option>
               </select>
             </div>
             <div className="flex gap-2">
-              <button onClick={() => onExport(honors, 'دليل_التميز')} className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">Excel</button>
-              <button onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">طباعة / PDF</button>
+              <button onClick={() => onExport(list, 'تقرير_النتائج')} className="px-4 py-2 rounded-xl bg-slate-100 text-sm font-bold">Excel</button>
+              <button onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-teal-700 text-white text-sm font-bold">طباعة رسمية / PDF</button>
             </div>
           </div>
 
-          {groups.map((g) => {
-            const list = honors.filter((h) => h.distinction === g.key);
-            return (
-              <div key={g.key} className={`bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden ${g.border}`}>
-                <div className="p-4 border-b flex items-center justify-between">
-                  <h3 className="text-base font-extrabold">{g.title}</h3>
-                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-slate-100">{list.length} متفوق</span>
-                </div>
-                {list.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-400">لا يوجد تلاميذ في هذه القائمة حالياً.</div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs text-right">
-                      <thead className="bg-slate-50 font-bold border-b">
-                        <tr>
-                          <th className="py-2.5 px-4 w-14">الرتبة</th>
-                          <th className="py-2.5 px-4">الاسم واللقب</th>
-                          <th className="py-2.5 px-4">المستوى</th>
-                          <th className="py-2.5 px-4">القسم</th>
-                          <th className="py-2.5 px-4">المعدل</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y">
-                        {list.map((item, i) => (
-                          <tr key={item.id}>
-                            <td className="py-2.5 px-4 font-extrabold">{i + 1}</td>
-                            <td className="py-2.5 px-4 font-bold">{item.student.full_name}</td>
-                            <td className="py-2.5 px-4">{item.student.grade}</td>
-                            <td className="py-2.5 px-4 font-mono">{item.student.section}</td>
-                            <td className="py-2.5 px-4 font-extrabold text-teal-800">{item.average.toFixed(2)}</td>
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 print-area space-y-8">
+            <div className="text-center border-b-2 border-slate-800 pb-4">
+              <div className="text-sm font-bold">الجمهورية الجزائرية الديمقراطية الشعبية — وزارة التربية الوطنية</div>
+              <h2 className="text-xl font-extrabold mt-1">{settings.schoolName}</h2>
+              <div className="text-base font-bold text-teal-900 mt-1">{settings.platformName} — {sem} ({yr})</div>
+            </div>
+
+            {list.length === 0 ? (
+              <div className="py-10 text-center text-base text-slate-400">لا توجد نتائج مسجلة في هذه الفترة.</div>
+            ) : (
+              reportLevels.map((lvl) => {
+                const lvlItems = list.filter((r) => r.student.level === lvl);
+                if (selectedLevel === 'الكل' && lvlItems.length === 0) return null;
+
+                return (
+                  <div key={lvl} className="space-y-3">
+                    <div className="flex items-center justify-between bg-slate-100 px-4 py-2.5 rounded-xl border border-slate-300">
+                      <h3 className="text-base font-extrabold text-slate-900">كشف نتائج الطور {lvl}</h3>
+                      <span className="text-sm font-bold text-teal-900">العدد: {lvlItems.length} تلميذ</span>
+                    </div>
+
+                    {lvlItems.length === 0 ? (
+                      <p className="text-sm text-slate-400 px-2">لا توجد سجلات في الطور {lvl}.</p>
+                    ) : (
+                      <table className="w-full text-sm text-right border-collapse border border-slate-300">
+                        <thead>
+                          <tr className="bg-slate-50 font-bold text-slate-900">
+                            <th className="border border-slate-300 p-2.5 w-16">الرتبة</th>
+                            <th className="border border-slate-300 p-2.5">اسم ولقب التلميذ</th>
+                            <th className="border border-slate-300 p-2.5">المستوى</th>
+                            <th className="border border-slate-300 p-2.5">القسم</th>
+                            <th className="border border-slate-300 p-2.5">المعدل</th>
+                            <th className="border border-slate-300 p-2.5">التقدير</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {lvlItems.map((r, i) => (
+                            <tr key={r.id}>
+                              <td className="border border-slate-300 p-2.5 font-extrabold">{i + 1}</td>
+                              <td className="border border-slate-300 p-2.5 font-bold text-base">{r.student.full_name}</td>
+                              <td className="border border-slate-300 p-2.5">{r.student.grade}</td>
+                              <td className="border border-slate-300 p-2.5 font-mono font-bold">{r.student.section}</td>
+                              <td className="border border-slate-300 p-2.5 font-extrabold text-base text-teal-900">{r.average.toFixed(2)}</td>
+                              <td className="border border-slate-300 p-2.5 font-bold">{r.distinction}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      );
-    }
-
-    // ============================================================================
-    // 11. صفحة البحث والتصفية المتزامن
-    // ============================================================================
-    function SearchPage({ enrichedResults, academicYears, onExport }) {
-      const [q, setQ] = useState('');
-      const [lvl, setLvl] = useState('الكل');
-      const [grade, setGrade] = useState('الكل');
-      const [sec, setSec] = useState('');
-      const [dist, setDist] = useState('الكل');
-      const [minA, setMinA] = useState('');
-      const [maxA, setMaxA] = useState('');
-      const [yr, setYr] = useState('الكل');
-      const [sem, setSem] = useState('الكل');
-
-      const filtered = useMemo(() => {
-        return enrichedResults
-          .filter((r) => {
-            if (q && !r.student.full_name.includes(q.trim())) return false;
-            if (lvl !== 'الكل' && r.student.level !== lvl) return false;
-            if (grade !== 'الكل' && r.student.grade !== grade) return false;
-            if (sec && !r.student.section.toLowerCase().includes(sec.trim().toLowerCase())) return false;
-            if (dist !== 'الكل' && r.distinction !== dist) return false;
-            if (minA !== '' && r.average < parseFloat(minA)) return false;
-            if (maxA !== '' && r.average > parseFloat(maxA)) return false;
-            if (yr !== 'الكل' && r.academic_year !== yr) return false;
-            if (sem !== 'الكل' && r.semester !== sem) return false;
-            return true;
-          })
-          .sort((a, b) => b.average - a.average);
-      }, [enrichedResults, q, lvl, grade, sec, dist, minA, maxA, yr, sem]);
-
-      return (
-        <div className="space-y-5">
-          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
-            <div className="flex justify-between items-center">
-              <h2 className="text-base font-extrabold">البحث والتصفية المتقدمة (مرتبة من الأكبر إلى الأصغر)</h2>
-              <button onClick={() => onExport(filtered, 'نتائج_البحث')} className="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">
-                تصدير ({filtered.length})
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="الاسم أو اللقب..." className="px-3 py-2 rounded-xl border text-xs" />
-              <select value={lvl} onChange={(e) => { setLvl(e.target.value); setGrade('الكل'); }} className="px-3 py-2 rounded-xl border text-xs">
-                <option value="الكل">جميع الأطوار</option>
-                <option value="ابتدائي">ابتدائي</option>
-                <option value="متوسط">متوسط</option>
-                <option value="ثانوي">ثانوي</option>
-              </select>
-              <input type="text" value={sec} onChange={(e) => setSec(e.target.value)} placeholder="القسم (مثل 3AM-02)..." className="px-3 py-2 rounded-xl border text-xs" />
-              <select value={dist} onChange={(e) => setDist(e.target.value)} className="px-3 py-2 rounded-xl border text-xs">
-                <option value="الكل">جميع التقديرات</option>
-                <option value="امتياز">امتياز</option>
-                <option value="تهنئة">تهنئة</option>
-                <option value="تشجيع">تشجيع</option>
-                <option value="لوحة الشرف">لوحة الشرف</option>
-                <option value="دون تقدير">دون تقدير</option>
-              </select>
-              <input type="number" step="0.01" value={minA} onChange={(e) => setMinA(e.target.value)} placeholder="أدنى معدل..." className="px-3 py-2 rounded-xl border text-xs" />
-              <input type="number" step="0.01" value={maxA} onChange={(e) => setMaxA(e.target.value)} placeholder="أعلى معدل..." className="px-3 py-2 rounded-xl border text-xs" />
-              <select value={yr} onChange={(e) => setYr(e.target.value)} className="px-3 py-2 rounded-xl border text-xs">
-                <option value="الكل">جميع السنوات</option>
-                {academicYears.map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
-              <select value={sem} onChange={(e) => setSem(e.target.value)} className="px-3 py-2 rounded-xl border text-xs">
-                <option value="الكل">جميع الفصول</option>
-                <option value="الفصل الأول">الفصل الأول</option>
-                <option value="الفصل الثاني">الفصل الثاني</option>
-                <option value="الفصل الثالث">الفصل الثالث</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-right">
-                <thead className="bg-slate-50 font-bold border-b">
-                  <tr>
-                    <th className="py-3 px-4 w-14">الرتبة</th>
-                    <th className="py-3 px-4">الاسم واللقب</th>
-                    <th className="py-3 px-4">المستوى</th>
-                    <th className="py-3 px-4">القسم</th>
-                    <th className="py-3 px-4">الفصل</th>
-                    <th className="py-3 px-4">المعدل</th>
-                    <th className="py-3 px-4">التقدير</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {filtered.map((r, i) => (
-                    <tr key={r.id}>
-                      <td className="py-2.5 px-4 font-extrabold text-slate-500">{i + 1}</td>
-                      <td className="py-2.5 px-4 font-bold">{r.student.full_name}</td>
-                      <td className="py-2.5 px-4">{r.student.grade}</td>
-                      <td className="py-2.5 px-4 font-mono">{r.student.section}</td>
-                      <td className="py-2.5 px-4">{r.academic_year} ({r.semester})</td>
-                      <td className="py-2.5 px-4 font-extrabold text-teal-800">{r.average.toFixed(2)}</td>
-                      <td className="py-2.5 px-4"><DistinctionPill distinction={r.distinction} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                );
+              })
+            )}
           </div>
         </div>
       );
     }
 
     // ============================================================================
-    // 12. صفحة إدارة السنوات والفصول
+    // 9. صفحة إدارة السنوات والفصول (YearsPage)
     // ============================================================================
     function YearsPage({ academicYears, setAcademicYears, settings, setSettings, results, notify }) {
       const [newYr, setNewYr] = useState('');
@@ -1768,74 +1731,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
     }
 
     // ============================================================================
-    // 13. صفحة التقارير والطباعة (مرتبة تنازلياً من الأكبر إلى الأصغر)
-    // ============================================================================
-    function ReportsPage({ enrichedResults, settings, academicYears, onExport }) {
-      const [yr, setYr] = useState(settings.activeYear);
-      const [sem, setSem] = useState(settings.activeSemester);
-
-      const list = useMemo(() => {
-        return enrichedResults
-          .filter((r) => r.academic_year === yr && r.semester === sem)
-          .sort((a, b) => b.average - a.average);
-      }, [enrichedResults, yr, sem]);
-
-      return (
-        <div className="space-y-5">
-          <div className="no-print bg-white rounded-3xl p-5 border border-slate-200 flex flex-wrap justify-between items-center gap-3">
-            <div className="flex gap-2">
-              <select value={yr} onChange={(e) => setYr(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
-                {academicYears.map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
-              <select value={sem} onChange={(e) => setSem(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold">
-                <option value="الفصل الأول">الفصل الأول</option>
-                <option value="الفصل الثاني">الفصل الثاني</option>
-                <option value="الفصل الثالث">الفصل الثالث</option>
-              </select>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => onExport(list, 'تقرير_النتائج')} className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">Excel</button>
-              <button onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold">طباعة رسمية / PDF</button>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-3xl p-6 border border-slate-200 print-area">
-            <div className="text-center border-b-2 border-slate-800 pb-4 mb-5">
-              <div className="text-xs font-bold">الجمهورية الجزائرية الديمقراطية الشعبية — وزارة التربية الوطنية</div>
-              <h2 className="text-lg font-extrabold mt-1">{settings.schoolName}</h2>
-              <div className="text-sm font-bold text-teal-900 mt-1">{settings.platformName} — {sem} ({yr})</div>
-            </div>
-            <table className="w-full text-xs text-right border-collapse border border-slate-300">
-              <thead>
-                <tr className="bg-slate-100 font-bold">
-                  <th className="border border-slate-300 p-2">الرتبة</th>
-                  <th className="border border-slate-300 p-2">اسم ولقب التلميذ</th>
-                  <th className="border border-slate-300 p-2">المستوى</th>
-                  <th className="border border-slate-300 p-2">القسم</th>
-                  <th className="border border-slate-300 p-2">المعدل</th>
-                  <th className="border border-slate-300 p-2">التقدير</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((r, i) => (
-                  <tr key={r.id}>
-                    <td className="border border-slate-300 p-2 font-bold">{i + 1}</td>
-                    <td className="border border-slate-300 p-2 font-bold">{r.student.full_name}</td>
-                    <td className="border border-slate-300 p-2">{r.student.grade}</td>
-                    <td className="border border-slate-300 p-2 font-mono">{r.student.section}</td>
-                    <td className="border border-slate-300 p-2 font-extrabold">{r.average.toFixed(2)}</td>
-                    <td className="border border-slate-300 p-2 font-bold">{r.distinction}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      );
-    }
-
-    // ============================================================================
-    // 14. صفحة الإعدادات والاختبارات الإلزامية
+    // 10. صفحة الإعدادات والاختبارات الإلزامية (SettingsPage)
     // ============================================================================
     function SettingsPage({ settings, setSettings, notify, onReset }) {
       const tests = useMemo(() => runMandatoryClassificationTests(), []);
@@ -1900,7 +1796,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
         'دون تقدير': 'bg-slate-100 text-slate-600 border-slate-200'
       };
       return (
-        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${map[distinction] || map['دون تقدير']}`}>
+        <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${map[distinction] || map['دون تقدير']}`}>
           {distinction}
         </span>
       );
