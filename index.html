@@ -335,9 +335,14 @@
     function extractCoordinateRecords(page, textContent, fallbackLevel, fallbackGrade, fallbackSection, existingStudents, currentBatch) {
       const viewport = page.getViewport({ scale: 1 });
       const pageWidth = viewport.width;
-      const items = (textContent.items || []).filter(it => it.str && it.str.trim()).map(it => ({
-        str: it.str.trim(), x: it.transform[4], y: it.transform[5], width: it.width || 0
-      }));
+      const items = (textContent.items || [])
+        .filter(it => it.str && it.str.trim())
+        .map(it => ({
+          str: String(it.str).normalize('NFKC').trim(),
+          x: it.transform[4],
+          y: it.transform[5],
+          width: it.width || 0
+        }));
       if (!items.length) return [];
 
       let detectedLevel = fallbackLevel;
@@ -346,15 +351,11 @@
       else if (allText.includes('متوسط')) detectedLevel = 'متوسط';
       else if (allText.includes('ثانوي')) detectedLevel = 'ثانوي';
 
-      // في كشوف AMATTI قد يلتصق رقم التلميذ ببداية الاسم، أو يظهر منفرداً.
+      // رقم التلميذ يظهر ملتصقاً ببداية الاسم داخل عمود الاسم، وليس دائماً في أقصى الحافة.
       const anchors = [];
       for (const it of items) {
-        if (it.x < pageWidth * 0.85) continue;
-        let m = it.str.match(/^\s*(\d{1,2})(?=\s|[\u0600-\u06FF]|$)/);
-        if (!m) {
-          const tail = it.str.match(/[\u0600-\u06FF]\s*(\d{1,2})\s*$/);
-          if (tail) m = [tail[0], tail[1]];
-        }
+        if (it.x < pageWidth * 0.55 || it.x > pageWidth * 0.96) continue;
+        const m = it.str.match(/^\s*(\d{1,2})\s*(?=[\u0600-\u06FF])/);
         if (!m) continue;
         const n = Number(m[1]);
         if (n < 1 || n > 60) continue;
@@ -363,69 +364,32 @@
         }
       }
 
-      // PDF.js يستخدم إحداثيات من أسفل الصفحة؛ الأعلى بصرياً له قيمة Y أكبر.
+      // إحداثيات PDF تبدأ من الأسفل، لذلك نعالج الصفوف من أعلى الصفحة إلى أسفلها.
       anchors.sort((a, b) => b.y - a.y);
       const extracted = [];
 
       for (const anchor of anchors) {
-        // قراءة نطاق الاسم كاملاً لأن الاسم قد يلتصق بالعمر أو المعدل داخل عنصر PDF واحد.
-        const nameItems = items.filter(it =>
-          it.x >= pageWidth * 0.60 &&
-          it.x < pageWidth * 0.95 &&
-          Math.abs(it.y - anchor.y) <= 12
-        );
-
-        const byLine = new Map();
-        for (const it of nameItems) {
-          let value = it.str;
-          // حذف رقم التلميذ فقط من منطقة الرقم، لا العمر من بقية الأعمدة.
-          if (it.x >= pageWidth * 0.85) {
-            value = value.replace(/^\s*\d{1,2}(?=[\u0600-\u06FF])/, '');
-          }
-          const arabicPrefix = value.match(/^[\s\u0600-\u06FF]+/);
-          if (!arabicPrefix || !/[\u0621-\u064A]/.test(arabicPrefix[0])) continue;
-
-          const key = Math.round(it.y / 2) * 2;
-          if (!byLine.has(key)) byLine.set(key, []);
-          byLine.get(key).push({ x: it.x, str: arabicPrefix[0].trim() });
-        }
-
-        const nameText = [...byLine.entries()]
-          .sort((a, b) => b[0] - a[0])
-          .map(([y, line]) => line.sort((a, b) => b.x - a.x).map(it => it.str).join(' '))
-          .join(' ');
-
-        const fullName = cleanArabicName(nameText);
-        const words = fullName.split(/\s+/).filter(Boolean);
-        if (words.length < 2 || fullName.length < 5) continue;
-
-        // في كشف AMATTI يكون المعدل مباشرة بعد خانة الجنس «لا»،
-        // وغالباً يندمج مع العمر والاسم في عنصر PDF واحد قرب العمود الأيمن.
-        const rowBandItems = items.filter(it =>
+        // خلية التلميذ في كشف AMATTI قد تحتوي الاسم والعمر والجنس والمعدل في عنصر واحد.
+        const rowItems = items.filter(it =>
           it.x >= pageWidth * 0.55 &&
-          it.x < pageWidth * 0.90 &&
-          Math.abs(it.y - anchor.y) <= 5
+          it.x <= pageWidth * 0.96 &&
+          Math.abs(it.y - anchor.y) <= 15
         );
-        const averagePattern = /(?:لا|نعم)\s*([0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2})/;
-        let averageText = null;
-        for (const it of rowBandItems) {
-          const match = it.str.match(averagePattern);
-          if (match) { averageText = match[1]; break; }
-        }
-        if (!averageText) {
-          const combinedRow = [...rowBandItems]
-            .sort((a, b) => b.x - a.x)
-            .map(it => it.str)
-            .join(' ');
-          const match = combinedRow.match(averagePattern);
-          if (match) averageText = match[1];
-        }
 
-        let validAvg = averageText ? parseNormalizedNumber(averageText) : null;
-        // احتياط للكشوفات التي تضع المعدل في العمود الأيسر بدلاً من دمجه بعد خانة الجنس.
+        const orderedRow = [...rowItems].sort((a, b) => {
+          if (Math.abs(a.y - b.y) > 2) return b.y - a.y;
+          return b.x - a.x;
+        });
+        const rowText = orderedRow.map(it => it.str).join(' ');
+
+        // المعدل الفصلي في الملف التجريبي يلي خانة الجنس مباشرة: «لا 9.25».
+        const avgMatch = rowText.match(/(?:لا|نعم)\s*([0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2})/);
+        let validAvg = avgMatch ? parseNormalizedNumber(avgMatch[1]) : null;
+
+        // احتياط للكشوفات التي تضع المعدل في العمود الأيسر منفصلاً.
         if (validAvg === null || validAvg < 0 || validAvg > 20) {
           const avgItems = items.filter(it =>
-            it.x < pageWidth * 0.20 && Math.abs(it.y - anchor.y) <= 5
+            it.x < pageWidth * 0.25 && Math.abs(it.y - anchor.y) <= 5
           );
           const candidates = [];
           for (const it of avgItems) {
@@ -441,6 +405,17 @@
           candidates.sort((a, b) => a.x - b.x);
           validAvg = candidates[0].value;
         }
+        if (validAvg === null || validAvg < 0 || validAvg > 20) continue;
+
+        // حذف رقم التلميذ من البداية، ثم حذف العمر/الجنس/المعدل وما بعده.
+        // يدعم الاسم المقسوم على سطرين مثل «عبد الرحمان معتصم / بالله».
+        let nameText = rowText
+          .replace(/^\s*\d{1,2}\s*/, '')
+          .replace(/\s*\d{1,2}\s*(?:لا|نعم)\s*[0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2}[\s\S]*$/u, '');
+        const fullName = cleanArabicName(nameText);
+        const words = fullName.split(/\s+/).filter(Boolean);
+        if (words.length < 2 || fullName.length < 5) continue;
+
         const avgCheck = validateAverage(detectedLevel, validAvg);
         const finalName = words.join(' ');
         const isDuplicate =
@@ -1484,10 +1459,10 @@
                 .join('\n');
 
               // التحقق هل الملف نصي سليم أم يعاني من تشفير خطوط الرقمنة المفككة/المعكوسة
-              const rawConcat = textContent.items.map((it) => it.str).join('');
-              const isBrokenArabicEncoding =
-                /[\uFB50-\uFDFF\uFE70-\uFEFF]/.test(rawConcat) ||
-                /(?:^|\s)[\u0600-\u06FF](?=\s|$)/.test(rawLinesText);
+              const rawConcat = textContent.items.map((it) => it.str).join('').normalize('NFKC');
+              // لا نعتبر Arabic Presentation Forms دليلاً على تلف الملف؛ NFKC يعيدها
+              // إلى حروف عربية عادية. نلجأ إلى OCR فقط إذا لم يوجد نص عربي قابل للقراءة.
+              const isBrokenArabicEncoding = !/[\\u0600-\\u06FF]/.test(rawConcat);
 
               let pageRows = [];
 
