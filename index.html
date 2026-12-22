@@ -146,22 +146,17 @@
     }
 
     function cleanArabicName(raw) {
-      const stopWords = new Set([
-        'امتياز', 'تهنئة', 'تشجيع', 'لوحة', 'الشرف', 'ملاحظات', 'المعدل',
-        'الفصلي', 'اللقب', 'الاسم', 'والاسم', 'الرقم', 'تقدير', 'ناجح',
-        'راسب', 'تلميذ', 'متمدرس', 'الفصل', 'الأول', 'الثاني', 'الثالث',
-        'المؤسسة', 'القسم', 'رقم', 'معدل', 'تاريخ', 'الميلاد', 'ذكر',
-        'أنثى', 'الجنس', 'معيد', 'نعم', 'لا', 'بدون', 'دون'
-      ]);
       return String(raw || '')
         .normalize('NFKC')
-        .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-        .replace(/[0-9٠-٩]/g, ' ')
-        .replace(/[.,\/\\|_*#@!$%^&(){}\[\]+=<>~`؟?;:«»"'؛،–—-]/g, ' ')
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, '') // إزالة التشكيل والتطويل
+        .replace(/[0-9٠-٩.,/\\|_*#@!$%^&()[\]{}+=<>~`؟?;:«»"'-]/g, ' ')
+        .replace(
+          /\b(امتياز|تهنئة|تشجيع|لوحة الشرف|لوحة|الشرف|ملاحظات|المعدل|الفصلي|اللقب|الاسم|والاسم|الرقم|تقدير|ناجح|راسب|تلميذ|متمدرس|الفصل|الأول|الثاني|الثالث|المؤسسة|القسم|رقم|معدل|تاريخ|الميلاد|ذكر|أنثى|الجنس|معيد|نعم|لا|بدون|دون)\b/g,
+          ' '
+        )
         .replace(/[^\u0621-\u064A\s]/g, ' ')
-        .split(/\s+/)
-        .filter((word) => word && !stopWords.has(word) && word.length >= 2)
-        .join(' ')
+        .replace(/\b[\u0621-\u064A]\b/g, ' ') // حذف الحروف المفردة الشاردة من خطوط الجدول
+        .replace(/\s+/g, ' ')
         .trim();
     }
 
@@ -327,117 +322,6 @@
         });
       }
 
-      return extracted;
-    }
-
-    // استخراج السجلات اعتماداً على إحداثيات أعمدة كشف النتائج، لا على السطر الكامل.
-    // هذا مهم لكشوف AMATTI التي قد تفصل الاسم على سطرين وتدمج رقم التلميذ بأول كلمة.
-    function extractCoordinateRecords(page, textContent, fallbackLevel, fallbackGrade, fallbackSection, existingStudents, currentBatch) {
-      const viewport = page.getViewport({ scale: 1 });
-      const pageWidth = viewport.width;
-      const items = (textContent.items || [])
-        .filter(it => it.str && it.str.trim())
-        .map(it => ({
-          str: String(it.str).normalize('NFKC').trim(),
-          x: it.transform[4], y: it.transform[5], width: it.width || 0
-        }));
-      if (!items.length) return [];
-
-      let detectedLevel = fallbackLevel;
-      const allText = items.map(i => i.str).join(' ');
-      if (allText.includes('ابتدائي')) detectedLevel = 'ابتدائي';
-      else if (allText.includes('متوسط')) detectedLevel = 'متوسط';
-      else if (allText.includes('ثانوي')) detectedLevel = 'ثانوي';
-
-      // رقم الصف في عمود مستقل أقصى اليمين، أو ملتصق بأول الاسم.
-      // لا نلتقط رقم العمر الموجود في عمود أيسر.
-      const anchors = [];
-      for (const it of items) {
-        if (it.x < pageWidth * 0.80 || it.x > pageWidth * 0.98) continue;
-        const m = it.str.match(/^\s*(\d{1,2})(?:\s*(?=[\u0600-\u06FF])|\s*$)/);
-        if (!m) continue;
-        const n = Number(m[1]);
-        if (n < 1 || n > 60) continue;
-        if (!anchors.some(a => a.number === n && Math.abs(a.y - it.y) < 5)) {
-          anchors.push({ number: n, y: it.y });
-        }
-      }
-
-      // إحداثيات PDF تبدأ من الأسفل؛ الأعلى بصرياً له قيمة Y أكبر.
-      anchors.sort((a, b) => b.y - a.y);
-      const extracted = [];
-
-      for (const anchor of anchors) {
-        const rowItems = items.filter(it =>
-          it.x >= pageWidth * 0.55 &&
-          it.x <= pageWidth * 0.98 &&
-          Math.abs(it.y - anchor.y) <= 16
-        );
-
-        // المعدل يلي خانة الجنس مباشرة في كشوف AMATTI.
-        const rowText = rowItems.map(it => it.str).join(' ');
-        const avgMatch = rowText.match(/(?:لا|نعم)\s*([0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2})/);
-        let validAvg = avgMatch ? parseNormalizedNumber(avgMatch[1]) : null;
-
-        // احتياط للكشوفات التي تضع المعدل في العمود الأيسر منفصلاً.
-        if (validAvg === null || validAvg < 0 || validAvg > 20) {
-          const avgItems = items.filter(it =>
-            it.x < pageWidth * 0.25 && Math.abs(it.y - anchor.y) <= 5
-          );
-          const candidates = [];
-          for (const it of avgItems) {
-            const matches = it.str.match(/[0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2}/g) || [];
-            for (const value of matches) {
-              const parsed = parseNormalizedNumber(value);
-              if (parsed !== null && parsed >= 0 && parsed <= 20) {
-                candidates.push({ x: it.x, value: parsed });
-              }
-            }
-          }
-          if (!candidates.length) continue;
-          candidates.sort((a, b) => a.x - b.x);
-          validAvg = candidates[0].value;
-        }
-        if (validAvg === null || validAvg < 0 || validAvg > 20) continue;
-
-        // نجمع الكلمات العربية من خلية الاسم فقط، ونحذف رقم التلميذ والعمر والمعدل.
-        // هذا يحافظ على الكلمة الثانية في الأسماء التي تمتد إلى سطرين.
-        const nameLines = new Map();
-        for (const it of rowItems) {
-          let value = it.str
-            .replace(/^\s*\d{1,2}\s*/, '')
-            .replace(/\d{1,2}\s*(?:لا|نعم)\s*[0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2}[\s\S]*$/u, '')
-            .replace(/(?:لا|نعم)\s*[0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2}[\s\S]*$/u, '');
-          const arabic = (value.match(/[\u0621-\u064A\u066E-\u06D3\s]+/g) || []).join(' ').trim();
-          if (!arabic) continue;
-          const key = Math.round(it.y / 2) * 2;
-          if (!nameLines.has(key)) nameLines.set(key, []);
-          nameLines.get(key).push({ x: it.x, str: arabic });
-        }
-
-        const nameText = [...nameLines.entries()]
-          .sort((a, b) => b[0] - a[0])
-          .map(([y, line]) => line.sort((a, b) => b.x - a.x).map(it => it.str).join(' '))
-          .join(' ');
-        const fullName = cleanArabicName(nameText);
-        const words = fullName.split(/\s+/).filter(Boolean);
-        if (words.length < 2 || fullName.length < 5) continue;
-
-        const avgCheck = validateAverage(detectedLevel, validAvg);
-        const finalName = words.join(' ');
-        const isDuplicate =
-          existingStudents.some(s => s.full_name === finalName && s.section === fallbackSection) ||
-          [...currentBatch, ...extracted].some(r => r.full_name === finalName && r.section === fallbackSection);
-
-        extracted.push({
-          tempId: 'row-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6),
-          full_name: finalName, averageStr: validAvg.toFixed(2), average: validAvg,
-          level: detectedLevel, grade: fallbackGrade, section: fallbackSection,
-          distinction: avgCheck.valid ? calculateDistinction(detectedLevel, validAvg) : 'دون تقدير',
-          isValid: avgCheck.valid, isDuplicate,
-          issueMessage: !avgCheck.valid ? avgCheck.reason : isDuplicate ? 'تنبيه: اسم مكرر في نفس القسم' : undefined
-        });
-      }
       return extracted;
     }
 
@@ -1461,25 +1345,22 @@
                 .join('\n');
 
               // التحقق هل الملف نصي سليم أم يعاني من تشفير خطوط الرقمنة المفككة/المعكوسة
-              const rawConcat = textContent.items.map((it) => it.str).join('').normalize('NFKC');
-              // لا نعتبر Arabic Presentation Forms دليلاً على تلف الملف؛ NFKC يعيدها
-              // إلى حروف عربية عادية. نلجأ إلى OCR فقط إذا لم يوجد نص عربي قابل للقراءة.
-              const isBrokenArabicEncoding = !/[\u0600-\u06FF]/.test(rawConcat);
+              const rawConcat = textContent.items.map((it) => it.str).join('');
+              const isBrokenArabicEncoding =
+                /[\uFB50-\uFDFF\uFE70-\uFEFF]/.test(rawConcat) ||
+                /(?:^|\s)[\u0600-\u06FF](?=\s|$)/.test(rawLinesText);
 
               let pageRows = [];
 
-              // الأولوية لاستخراج الأسماء والمعدلات حسب مواقع الأعمدة في الصفحة.
-              // لا نستخدم تحليل السطر كاملاً لأنه يخلط الاسم بأرقام المواد والمعدل.
               if (!isBrokenArabicEncoding && rawLinesText.trim().length > 20) {
-                pageRows = extractCoordinateRecords(
-                  page, textContent, defaultLevel, defaultGrade, defaultSection,
-                  existingStudents, accumulated
+                pageRows = extractCleanRecordsFromText(
+                  rawLinesText,
+                  defaultLevel,
+                  defaultGrade,
+                  defaultSection,
+                  existingStudents,
+                  accumulated
                 );
-              }
-
-              // احتياط للكشوفات النصية ذات التخطيط غير القياسي.
-              if (pageRows.length === 0 && !isBrokenArabicEncoding && rawLinesText.trim().length > 20) {
-                pageRows = extractCleanRecordsFromText(rawLinesText, defaultLevel, defaultGrade, defaultSection, existingStudents, accumulated);
               }
 
               // في حال كان الملف ممسوحاً ضوئياً أو يحمل تشفير خطوط الرقمنة المفكك:
@@ -1573,11 +1454,9 @@
       };
 
       const handleApprove = () => {
-        const validRows = extractedRows.filter((r) =>
-          r.isValid && r.average !== null && r.full_name.trim().length >= 3 && r.nameReviewed === true
-        );
+        const validRows = extractedRows.filter((r) => r.isValid && r.average !== null && r.full_name.trim().length >= 3);
         if (validRows.length === 0) {
-          showToast('error', 'لا توجد سجلات مكتملة. راجع الاسم العربي وضع علامة تأكيد أمام كل اسم قبل الاعتماد.');
+          showToast('error', 'لا توجد سجلات صالحة للاعتماد.');
           return;
         }
         onCommitImport(validRows, {
@@ -1586,7 +1465,7 @@
           import_date: new Date().toISOString(),
           extracted_count: extractedRows.length,
           approved_count: validRows.length,
-          review_needed_count: extractedRows.filter((r) => !r.isValid || r.isDuplicate || !r.nameReviewed).length,
+          review_needed_count: extractedRows.filter((r) => !r.isValid || r.isDuplicate).length,
           academic_year: settings.activeYear,
           semester: settings.activeSemester
         });
@@ -1600,7 +1479,7 @@
             <div>
               <h2 className="text-lg font-bold text-slate-900">استيراد كشوف النتائج من ملفات PDF</h2>
               <p className="text-xs text-slate-500 mt-1">
-                يستخرج النظام الأسماء والمعدلات آلياً، ثم يعرض الأسماء للمراجعة الإلزامية. صحّح كتابة الاسم واللقب من الكشف الأصلي، ثم فعّل «تأكيد الاسم» قبل اعتماد السجل.
+                يستخرج النظام الأسماء والمعدلات من جميع صفحات PDF (النصية أو المصورة) ويعرضها في جدول مراجعة قبل الاعتماد النهائي.
               </p>
             </div>
 
@@ -1658,7 +1537,7 @@
                 <div>
                   <span className="font-bold text-sm text-slate-900">مراجعة البيانات المستخرجة ({extractedRows.length})</span>
                   <span className="text-xs text-slate-600 mr-3">
-                    تحتاج مراجعة: <strong>{extractedRows.filter((r) => !r.isValid || r.isDuplicate || !r.nameReviewed).length}</strong>
+                    تحتاج مراجعة: <strong>{extractedRows.filter((r) => !r.isValid || r.isDuplicate).length}</strong>
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1683,7 +1562,6 @@
                       <th className="py-2.5 px-3 w-28">القسم</th>
                       <th className="py-2.5 px-3 w-24">المعدل</th>
                       <th className="py-2.5 px-3 w-32">التقدير الآلي</th>
-                      <th className="py-2.5 px-3 w-24 text-center">تأكيد الاسم</th>
                       <th className="py-2.5 px-3 w-14 text-center">حذف</th>
                     </tr>
                   </thead>
@@ -1734,17 +1612,6 @@
                           />
                         </td>
                         <td className="py-2 px-3"><DistinctionBadge distinction={row.distinction} /></td>
-                        <td className="py-2 px-3 text-center">
-                          <label className="inline-flex items-center gap-1 whitespace-nowrap">
-                            <input
-                              type="checkbox"
-                              checked={row.nameReviewed === true}
-                              onChange={(e) => updateReviewRow(row.tempId, 'nameReviewed', e.target.checked)}
-                              className="h-4 w-4 accent-emerald-700"
-                            />
-                            <span className="text-[10px]">{row.nameReviewed ? 'مؤكد' : 'راجع الاسم'}</span>
-                          </label>
-                        </td>
                         <td className="py-2 px-3 text-center">
                           <button onClick={() => setExtractedRows((p) => p.filter((x) => x.tempId !== row.tempId))} className="text-rose-600 font-bold p-1">✕</button>
                         </td>
