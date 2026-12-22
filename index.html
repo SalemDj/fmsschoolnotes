@@ -495,6 +495,7 @@ ALTER TABLE public.academic_results ENABLE ROW LEVEL SECURITY;`;
 
       const [activeTab, setActiveTab] = useState('dashboard');
       const [mobileOpen, setMobileOpen] = useState(false);
+      const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
       const [toast, setToast] = useState(null);
 
       useEffect(() => { localStorage.setItem('tamayoz_students', JSON.stringify(students)); }, [students]);
@@ -696,14 +697,14 @@ ALTER TABLE public.academic_results ENABLE ROW LEVEL SECURITY;`;
       }
 
       const menuItems = [
-        { id: 'dashboard', label: 'الرئيسية' },
-        { id: 'students', label: 'جميع التلاميذ' },
-        { id: 'honors', label: 'دليل التميز' },
-        { id: 'import', label: 'استيراد الملفات (Excel / PDF)' },
-        { id: 'search', label: 'البحث والتصفية' },
-        { id: 'years', label: 'إدارة السنوات والفصول' },
-        { id: 'reports', label: 'التقارير والطباعة' },
-        { id: 'settings', label: 'إعدادات النظام' }
+        { id: 'dashboard', label: 'الرئيسية', icon: '🏠' },
+        { id: 'students', label: 'جميع التلاميذ', icon: '👥' },
+        { id: 'honors', label: 'دليل التميز', icon: '🏆' },
+        { id: 'import', label: 'استيراد الملفات (Excel / PDF)', icon: '📥' },
+        { id: 'search', label: 'البحث والتصفية', icon: '🔍' },
+        { id: 'years', label: 'إدارة السنوات والفصول', icon: '📅' },
+        { id: 'reports', label: 'التقارير والطباعة', icon: '🖨️' },
+        { id: 'settings', label: 'إعدادات النظام', icon: '⚙️' }
       ];
 
       return (
@@ -719,59 +720,76 @@ ALTER TABLE public.academic_results ENABLE ROW LEVEL SECURITY;`;
           )}
 
           <aside
-            className={`no-print fixed inset-y-0 right-0 z-40 w-68 bg-slate-900 text-white flex flex-col transition-transform lg:static lg:translate-x-0 ${
+            className={`no-print fixed inset-y-0 right-0 z-40 shrink-0 ${
+              sidebarCollapsed ? 'lg:w-16' : 'w-56'
+            } bg-slate-900 text-white flex flex-col transition-all duration-200 lg:static lg:translate-x-0 ${
               mobileOpen ? 'translate-x-0' : 'translate-x-full'
             }`}
           >
-            <div className="p-6 border-b border-slate-800 flex items-center justify-between">
-              <div>
-                <div className="text-lg font-extrabold text-teal-400">{settings.platformName}</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">{settings.schoolName}</div>
-              </div>
+            <div className={`p-4 border-b border-slate-800 flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between'}`}>
+              {!sidebarCollapsed && (
+                <div className="min-w-0">
+                  <div className="text-base font-extrabold text-teal-400 truncate">{settings.platformName}</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">{settings.schoolName}</div>
+                </div>
+              )}
+              <button
+                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+                title={sidebarCollapsed ? 'توسيع القائمة' : 'تصغير القائمة'}
+                className="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs shrink-0"
+              >
+                {sidebarCollapsed ? '«' : '»'}
+              </button>
               <button onClick={() => setMobileOpen(false)} className="lg:hidden text-slate-400 p-1">✕</button>
             </div>
 
-            <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+            <nav className="flex-1 p-2.5 space-y-1 overflow-y-auto">
               {menuItems.map((item) => (
                 <button
                   key={item.id}
+                  title={item.label}
                   onClick={() => {
                     setActiveTab(item.id);
                     setMobileOpen(false);
                   }}
-                  className={`w-full text-right px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+                  className={`w-full flex items-center ${
+                    sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3 text-right'
+                  } py-2 rounded-xl text-xs font-bold transition ${
                     activeTab === item.id
                       ? 'bg-teal-600 text-white shadow'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
-                  {item.label}
+                  <span className="text-sm shrink-0">{item.icon}</span>
+                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                 </button>
               ))}
             </nav>
 
-            <div className="p-4 border-t border-slate-800 flex items-center justify-between">
-              <div className="text-xs">
-                <div className="font-bold text-slate-200">{user.name}</div>
-                <div className="text-[10px] text-teal-400">{user.email}</div>
-              </div>
-              <button onClick={handleLogout} className="text-xs text-rose-400 hover:underline font-bold">
+            <div className={`p-3 border-t border-slate-800 flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between'}`}>
+              {!sidebarCollapsed && (
+                <div className="text-[11px] min-w-0">
+                  <div className="font-bold text-slate-200 truncate">{user.name}</div>
+                  <div className="text-[10px] text-teal-400 truncate">{user.email}</div>
+                </div>
+              )}
+              <button onClick={handleLogout} title="خروج" className="text-xs text-rose-400 hover:underline font-bold shrink-0">
                 خروج
               </button>
             </div>
           </aside>
 
           <div className="flex-1 flex flex-col min-w-0">
-            <header className="no-print bg-white border-b border-slate-200 px-4 lg:px-8 py-3.5 flex items-center justify-between sticky top-0 z-30">
+            <header className="no-print bg-white border-b border-slate-200 px-4 lg:px-6 py-3 flex items-center justify-between sticky top-0 z-30">
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setMobileOpen(true)}
-                  className="lg:hidden px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold"
+                  className="lg:hidden px-2.5 py-1.5 rounded-xl border border-slate-200 text-slate-700"
                 >
-                  ☰ القائمة
+                  ☰
                 </button>
                 <h1 className="text-base font-extrabold text-slate-900">
-                  {menuItems.find((m) => m.id === activeTab)?.label}
+                  {menuItems.find((i) => i.id === activeTab)?.label}
                 </h1>
               </div>
 
@@ -797,7 +815,7 @@ ALTER TABLE public.academic_results ENABLE ROW LEVEL SECURITY;`;
               </div>
             </header>
 
-            <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+            <main className="flex-1 p-4 lg:p-6 w-full mx-auto">
               {activeTab === 'dashboard' && (
                 <DashboardPage
                   students={students}
