@@ -351,11 +351,12 @@
       else if (allText.includes('متوسط')) detectedLevel = 'متوسط';
       else if (allText.includes('ثانوي')) detectedLevel = 'ثانوي';
 
-      // رقم التلميذ يظهر ملتصقاً ببداية الاسم داخل عمود الاسم، وليس دائماً في أقصى الحافة.
+      // رقم الصف في عمود مستقل أقصى اليمين، أو ملتصق بأول الاسم.
+      // لا نلتقط رقم العمر الموجود في عمود أيسر.
       const anchors = [];
       for (const it of items) {
-        if (it.x < pageWidth * 0.55 || it.x > pageWidth * 0.96) continue;
-        const m = it.str.match(/^\s*(\d{1,2})\s*(?=[\u0600-\u06FF])/);
+        if (it.x < pageWidth * 0.80 || it.x > pageWidth * 0.98) continue;
+        const m = it.str.match(/^\s*(\d{1,2})(?:\s*(?=[\u0600-\u06FF])|\s*$)/);
         if (!m) continue;
         const n = Number(m[1]);
         if (n < 1 || n > 60) continue;
@@ -364,25 +365,19 @@
         }
       }
 
-      // إحداثيات PDF تبدأ من الأسفل، لذلك نعالج الصفوف من أعلى الصفحة إلى أسفلها.
+      // إحداثيات PDF تبدأ من الأسفل؛ الأعلى بصرياً له قيمة Y أكبر.
       anchors.sort((a, b) => b.y - a.y);
       const extracted = [];
 
       for (const anchor of anchors) {
-        // خلية التلميذ في كشف AMATTI قد تحتوي الاسم والعمر والجنس والمعدل في عنصر واحد.
         const rowItems = items.filter(it =>
           it.x >= pageWidth * 0.55 &&
-          it.x <= pageWidth * 0.96 &&
-          Math.abs(it.y - anchor.y) <= 15
+          it.x <= pageWidth * 0.98 &&
+          Math.abs(it.y - anchor.y) <= 16
         );
 
-        const orderedRow = [...rowItems].sort((a, b) => {
-          if (Math.abs(a.y - b.y) > 2) return b.y - a.y;
-          return b.x - a.x;
-        });
-        const rowText = orderedRow.map(it => it.str).join(' ');
-
-        // المعدل الفصلي في الملف التجريبي يلي خانة الجنس مباشرة: «لا 9.25».
+        // المعدل يلي خانة الجنس مباشرة في كشوف AMATTI.
+        const rowText = rowItems.map(it => it.str).join(' ');
         const avgMatch = rowText.match(/(?:لا|نعم)\s*([0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2})/);
         let validAvg = avgMatch ? parseNormalizedNumber(avgMatch[1]) : null;
 
@@ -407,11 +402,25 @@
         }
         if (validAvg === null || validAvg < 0 || validAvg > 20) continue;
 
-        // حذف رقم التلميذ من البداية، ثم حذف العمر/الجنس/المعدل وما بعده.
-        // يدعم الاسم المقسوم على سطرين مثل «عبد الرحمان معتصم / بالله».
-        let nameText = rowText
-          .replace(/^\s*\d{1,2}\s*/, '')
-          .replace(/\s*\d{1,2}\s*(?:لا|نعم)\s*[0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2}[\s\S]*$/u, '');
+        // نجمع الكلمات العربية من خلية الاسم فقط، ونحذف رقم التلميذ والعمر والمعدل.
+        // هذا يحافظ على الكلمة الثانية في الأسماء التي تمتد إلى سطرين.
+        const nameLines = new Map();
+        for (const it of rowItems) {
+          let value = it.str
+            .replace(/^\s*\d{1,2}\s*/, '')
+            .replace(/\d{1,2}\s*(?:لا|نعم)\s*[0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2}[\s\S]*$/u, '')
+            .replace(/(?:لا|نعم)\s*[0-9٠-٩]{1,2}[.,،][0-9٠-٩]{1,2}[\s\S]*$/u, '');
+          const arabic = (value.match(/[\u0621-\u064A\u066E-\u06D3\s]+/g) || []).join(' ').trim();
+          if (!arabic) continue;
+          const key = Math.round(it.y / 2) * 2;
+          if (!nameLines.has(key)) nameLines.set(key, []);
+          nameLines.get(key).push({ x: it.x, str: arabic });
+        }
+
+        const nameText = [...nameLines.entries()]
+          .sort((a, b) => b[0] - a[0])
+          .map(([y, line]) => line.sort((a, b) => b.x - a.x).map(it => it.str).join(' '))
+          .join(' ');
         const fullName = cleanArabicName(nameText);
         const words = fullName.split(/\s+/).filter(Boolean);
         if (words.length < 2 || fullName.length < 5) continue;
