@@ -914,7 +914,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
         const metaFromFile = autoDetectFileMetadata('', file.name);
         let activeLevel = metaFromFile.level || fallbackLevel;
         let activeGrade = metaFromFile.grade || fallbackGrade;
-        let activeSection = metaFromFile.section || fallbackSection;
+        const activeSection = fallbackSection.trim() || '3AM-02';
 
         const extracted = [];
         for (const sheetName of wb.SheetNames) {
@@ -922,7 +922,6 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
           const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
           let nameColIdx = -1;
           let avgColIdx = -1;
-          let sectionColIdx = -1;
 
           for (let r = 0; r < Math.min(rows.length, 15); r++) {
             const rowText = rows[r].map((c) => String(c || '').trim());
@@ -930,12 +929,10 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
             const detected = autoDetectFileMetadata(joined, file.name);
             if (detected.level) activeLevel = detected.level;
             if (detected.grade) activeGrade = detected.grade;
-            if (detected.section) activeSection = detected.section;
 
             rowText.forEach((cell, cIdx) => {
               if (/لقب|اسم/.test(cell) && nameColIdx === -1) nameColIdx = cIdx;
               if (/معدل|الفصلي/.test(cell) && avgColIdx === -1) avgColIdx = cIdx;
-              if (/قسم/.test(cell) && sectionColIdx === -1) sectionColIdx = cIdx;
             });
             if (nameColIdx !== -1 && avgColIdx !== -1) break;
           }
@@ -953,7 +950,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
             if (cleanName.length < 3) continue;
 
             const avgVal = parseNormalizedAverage(row[avgColIdx]);
-            const rowSec = sectionColIdx !== -1 && row[sectionColIdx] ? String(row[sectionColIdx]).trim() : activeSection;
+            const rowSec = activeSection;
             const check = validateAverage(activeLevel, avgVal);
             const isDup =
               existingStudents.some((s) => s.full_name === cleanName && s.section === rowSec) ||
@@ -984,7 +981,7 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
         const extracted = [];
         let activeLevel = fallbackLevel;
         let activeGrade = fallbackGrade;
-        let activeSection = fallbackSection;
+        const activeSection = fallbackSection.trim() || '3AM-02';
 
         for (let p = 1; p <= pdfDoc.numPages; p++) {
           setStatusMsg(`قراءة الصفحة ${p} من ${pdfDoc.numPages} في ${file.name}...`);
@@ -994,7 +991,6 @@ CREATE POLICY "Authenticated read/write results" ON public.academic_results FOR 
           const meta = autoDetectFileMetadata(fullText, file.name);
           if (meta.level) activeLevel = meta.level;
           if (meta.grade) activeGrade = meta.grade;
-          if (meta.section) activeSection = meta.section;
 
           const linesMap = {};
           content.items.forEach((item) => {
